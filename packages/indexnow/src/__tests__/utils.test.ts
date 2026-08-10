@@ -22,6 +22,7 @@ import {
   resolveSitemapPath,
   readSitemap,
   submitUrls,
+  applyOffsetLimit,
 } from '../utils.ts';
 
 // ---------------------------------------------------------------------------
@@ -483,6 +484,28 @@ describe('readSitemap', () => {
     expect(result.error).toContain('No URLs found in any of the sub-sitemaps');
   });
 
+  it('should skip sub-sitemaps that respond with a non-OK status', async () => {
+    const sitemapIndex = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      '  <sitemap>',
+      '    <loc>https://example.com/sitemap-0.xml</loc>',
+      '  </sitemap>',
+      '</sitemapindex>',
+    ].join('\n');
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 404,
+      text: async () => 'Not found',
+    } as unknown as Response);
+
+    const sitemapPath = writeFixture('public/sitemap.xml', sitemapIndex);
+    const result = await readSitemap(sitemapPath);
+    expect(result.valid).toBe(false);
+    expect(result.error).toContain('No URLs found in any of the sub-sitemaps');
+  });
+
   it('should skip failed sub-sitemaps and collect URLs from successful ones', async () => {
     const sitemapIndex = [
       '<?xml version="1.0" encoding="UTF-8"?>',
@@ -516,6 +539,58 @@ describe('readSitemap', () => {
 
     expect(result.valid).toBe(true);
     expect(result.urls).toEqual(['https://example.com/']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// applyOffsetLimit
+// ---------------------------------------------------------------------------
+
+describe('applyOffsetLimit', () => {
+  const urls = ['https://example.com/', 'https://example.com/about', 'https://example.com/contact'];
+
+  it('should return all URLs when no options are provided', () => {
+    expect(applyOffsetLimit(urls)).toEqual(urls);
+  });
+
+  it('should skip URLs from the start with offset', () => {
+    expect(applyOffsetLimit(urls, 1)).toEqual(['https://example.com/about', 'https://example.com/contact']);
+  });
+
+  it('should keep at most limit URLs', () => {
+    expect(applyOffsetLimit(urls, undefined, 2)).toEqual(['https://example.com/', 'https://example.com/about']);
+  });
+
+  it('should apply offset and limit together', () => {
+    expect(applyOffsetLimit(urls, 1, 1)).toEqual(['https://example.com/about']);
+  });
+
+  it('should return an empty list when offset is beyond the list', () => {
+    expect(applyOffsetLimit(urls, 10)).toEqual([]);
+  });
+
+  it('should return an empty list when limit is zero', () => {
+    expect(applyOffsetLimit(urls, undefined, 0)).toEqual([]);
+  });
+
+  it('should throw for a negative offset', () => {
+    expect(() => applyOffsetLimit(urls, -1)).toThrow('offset must be a non-negative integer');
+  });
+
+  it('should throw for a negative limit', () => {
+    expect(() => applyOffsetLimit(urls, undefined, -1)).toThrow('limit must be a non-negative integer');
+  });
+
+  it('should throw for a non-integer offset', () => {
+    expect(() => applyOffsetLimit(urls, 1.5)).toThrow('offset must be a non-negative integer');
+  });
+
+  it('should throw for a non-integer limit', () => {
+    expect(() => applyOffsetLimit(urls, undefined, 1.5)).toThrow('limit must be a non-negative integer');
+  });
+
+  it('should throw for a NaN offset', () => {
+    expect(() => applyOffsetLimit(urls, Number.NaN)).toThrow('offset must be a non-negative integer');
   });
 });
 

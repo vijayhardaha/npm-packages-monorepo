@@ -228,6 +228,35 @@ export function resolveSitemapPath(outDir?: string, sitemapFile?: string): strin
 }
 
 /**
+ * Apply offset and limit options to a list of URLs.
+ *
+ * Skips the first `offset` URLs and keeps at most `limit` URLs from the
+ * remaining list. Omitted options leave the corresponding bound unlimited.
+ *
+ * @param {string[]} urls     - The full list of URLs extracted from the sitemap.
+ * @param {number}   [offset] - Number of URLs to skip from the start.
+ * @param {number}   [limit]  - Maximum number of URLs to keep (after offset).
+ *
+ * @returns {string[]} The sliced list of URLs to submit.
+ *
+ * @throws {Error} If offset or limit is a negative or non-integer value.
+ */
+export function applyOffsetLimit(urls: string[], offset?: number, limit?: number): string[] {
+  if (offset !== undefined && (!Number.isInteger(offset) || offset < 0)) {
+    throw new Error('offset must be a non-negative integer');
+  }
+
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 0)) {
+    throw new Error('limit must be a non-negative integer');
+  }
+
+  const start = offset ?? 0;
+  const end = limit === undefined ? undefined : start + limit;
+
+  return urls.slice(start, end);
+}
+
+/**
  * Fetch XML content from a remote sitemap URL.
  *
  * @param {string} url - The remote sitemap URL to fetch.

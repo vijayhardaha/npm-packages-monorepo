@@ -25,6 +25,7 @@ import {
   resolveSitemapPath,
   readSitemap,
   submitUrls,
+  applyOffsetLimit,
 } from './utils.ts';
 
 /**
@@ -192,9 +193,10 @@ async function submitAllUrls(
  * Run the IndexNow submission process.
  *
  * Validates the environment (Next.js project, .next dir, sitemap config),
- * reads the sitemap, and submits all URLs to the IndexNow API in chunks.
+ * reads the sitemap, applies the offset/limit range, and submits the
+ * selected URLs to the IndexNow API in chunks.
  *
- * @param {NextIndexnowOptions} options - CLI options (siteUrl, key, sitemap, chunkSize, dryRun, onProgress).
+ * @param {NextIndexnowOptions} options - CLI options (siteUrl, key, sitemap, chunkSize, offset, limit, dryRun, onProgress).
  *
  * @returns {Promise<NextIndexnowResult>} Aggregate result with per-chunk details.
  */
@@ -209,8 +211,8 @@ export async function run(options: NextIndexnowOptions = {}): Promise<NextIndexn
   const { siteUrl, siteHost } = resolveSiteConfig(options, parsedConfig);
   const { key, keyLocation } = resolveKeyValue(options, siteUrl);
 
-  // 3. Read sitemap
-  const urls = await loadSitemapUrls(options, parsedConfig);
+  // 3. Read sitemap and apply offset/limit range
+  const urls = applyOffsetLimit(await loadSitemapUrls(options, parsedConfig), options.offset, options.limit);
 
   // 4. Dry-run short-circuit
   if (options.dryRun) {

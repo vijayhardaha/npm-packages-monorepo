@@ -2,8 +2,8 @@
  * Tests for the run() orchestration function.
  *
  * Covers dry-run mode, the full submission pipeline with mocked utilities,
- * and all validation error paths (no next.config, no .next dir, no sitemap
- * config, missing key, missing sitemap).
+ * offset/limit slicing, and all validation error paths (no next.config, no
+ * .next dir, no sitemap config, missing key, missing sitemap).
  */
 
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync, realpathSync } from 'node:fs';
@@ -148,6 +148,71 @@ describe('run() — full submission pipeline', () => {
     expect(onProgress).toHaveBeenCalledTimes(2);
     expect(onProgress).toHaveBeenNthCalledWith(1, { batch: 1, totalBatches: 2, urlCount: 1 });
     expect(onProgress).toHaveBeenNthCalledWith(2, { batch: 2, totalBatches: 2, urlCount: 1 });
+  });
+
+  it('should count failed chunks in the aggregate result', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      text: async () => 'Bad request',
+    } as unknown as Response);
+
+    const result = await run({ chunkSize: 10 });
+
+    expect(result.urlsFound).toBe(2);
+    expect(result.urlsSubmitted).toBe(0);
+    expect(result.urlsFailed).toBe(2);
+    expect(result.chunks).toHaveLength(1);
+    expect(result.chunks[0]!.success).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Offset and limit slicing
+// ---------------------------------------------------------------------------
+
+describe('run() — offset and limit', () => {
+  it('should respect limit in dry-run mode', async () => {
+    const result = await run({ dryRun: true, limit: 1 });
+
+    expect(result.urlsFound).toBe(1);
+    expect(result.urlsSubmitted).toBe(0);
+    expect(result.chunks).toHaveLength(0);
+  });
+
+  it('should respect offset in dry-run mode', async () => {
+    const result = await run({ dryRun: true, offset: 1 });
+
+    expect(result.urlsFound).toBe(1);
+  });
+
+  it('should submit only the sliced URLs', async () => {
+    const result = await run({ offset: 1, limit: 1, chunkSize: 10 });
+
+    expect(result.urlsFound).toBe(1);
+    expect(result.urlsSubmitted).toBe(1);
+    expect(result.urlsFailed).toBe(0);
+
+    // Only the second sitemap URL should be submitted
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ body: expect.stringContaining('https://example.com/about') })
+    );
+
+    // The home URL must not appear as its own JSON element
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ body: expect.stringContaining('"https://example.com/"') })
+    );
+  });
+
+  it('should throw for a negative offset', async () => {
+    await expect(run({ offset: -1 })).rejects.toThrow('offset must be a non-negative integer');
+  });
+
+  it('should throw for a negative limit', async () => {
+    await expect(run({ limit: -1 })).rejects.toThrow('limit must be a non-negative integer');
   });
 });
 

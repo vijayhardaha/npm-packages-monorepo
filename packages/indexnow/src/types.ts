@@ -13,6 +13,8 @@ export type IndexnowProgress = (info: { batch: number; totalBatches: number; url
  * @property {string}  [key]        - IndexNow API key. If omitted, read from INDEXNOW_KEY env var or a built-in default key.
  * @property {string}  [sitemap]    - Path to the sitemap XML file. Defaults to public/sitemap-0.xml.
  * @property {number}  [chunkSize]  - URLs per submission batch. Defaults to 100.
+ * @property {number}  [offset]     - Number of URLs to skip from the start of the sitemap.
+ * @property {number}  [limit]      - Maximum number of URLs to submit (after offset).
  * @property {boolean} [dryRun]     - Preview changes without submitting when true.
  * @property {IndexnowProgress} [onProgress] - Callback invoked before each batch submission.
  */
@@ -21,6 +23,8 @@ export interface NextIndexnowOptions {
   key?: string;
   sitemap?: string;
   chunkSize?: number;
+  offset?: number;
+  limit?: number;
   dryRun?: boolean;
   onProgress?: IndexnowProgress;
 }

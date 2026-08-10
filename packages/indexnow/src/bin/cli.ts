@@ -13,6 +13,7 @@
  *   next-indexnow --site-url https://example.com
  *   next-indexnow --key my-api-key
  *   next-indexnow --sitemap ./public/sitemap-0.xml
+ *   next-indexnow -o 100 -l 50
  *   next-indexnow --dry-run
  *   next-indexnow --help
  */
@@ -22,7 +23,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import chalk from 'chalk';
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import logSymbols from 'log-symbols';
 import ora from 'ora';
 
@@ -38,6 +39,7 @@ import {
   ensureKeyFile,
   resolveSitemapPath,
   readSitemap,
+  applyOffsetLimit,
 } from '../utils.ts';
 
 // ── ASCII Banner ───────────────────────────────────────────────────────
@@ -53,6 +55,22 @@ ${chalk.white('╚═╝╚═╝  ╚═══╝╚═════╝ ╚═�
 const SEPARATOR = chalk.dim('='.repeat(69));
 
 // ── Helpers ────────────────────────────────────────────────────────────
+
+/**
+ * Parse a non-negative integer CLI option value.
+ *
+ * @param {string} value - Raw string value from the command line.
+ *
+ * @returns {number} The parsed integer.
+ *
+ * @throws {InvalidArgumentError} If the value is not a non-negative integer.
+ */
+function parseNonNegativeInt(value: string): number {
+  if (!/^\d+$/.test(value)) {
+    throw new InvalidArgumentError('must be a non-negative integer');
+  }
+  return Number.parseInt(value, 10);
+}
 
 /**
  * Print a checkmark or error icon with a status label and optional detail.
@@ -135,6 +153,8 @@ program
   .option('--key <key>', 'IndexNow API key. Falls back to INDEXNOW_KEY environment variable or a built-in default key.')
   .option('--sitemap <path>', 'Path to the sitemap XML file')
   .option('--chunk-size <number>', 'URLs per submission batch', (v) => Number.parseInt(v, 10), 100)
+  .option('-o, --offset <number>', 'Skip this many URLs from the start of the sitemap', parseNonNegativeInt)
+  .option('-l, --limit <number>', 'Submit at most this many URLs (after offset)', parseNonNegativeInt)
   .option('-d, --dry-run', 'Preview URLs without submitting to the IndexNow API')
   .addHelpText(
     'after',
@@ -144,6 +164,7 @@ Examples:
   $ next-indexnow --site-url https://example.com  Override the site URL
   $ next-indexnow --key my-api-key           Provide IndexNow API key
   $ next-indexnow --sitemap ./public/sitemap.xml  Use a custom sitemap path
+  $ next-indexnow -o 100 -l 50            Submit a slice of the sitemap
   $ next-indexnow --dry-run                  Preview URLs without submitting
   $ next-indexnow --help                     Show this help message
     `
@@ -324,7 +345,16 @@ export async function main(): Promise<void> {
 
   // 2. Run validation checks with checkmarks
   const { parsedConfig } = runValidationChecks({ siteUrl: opts.siteUrl, key: opts.key });
-  await loadSitemapCheck({ sitemap: opts.sitemap }, parsedConfig);
+  const sitemapUrls = await loadSitemapCheck({ sitemap: opts.sitemap }, parsedConfig);
+
+  // 2b. Show applied offset/limit range when provided
+  if (opts.offset !== undefined || opts.limit !== undefined) {
+    const selected = applyOffsetLimit(sitemapUrls, opts.offset, opts.limit);
+    const rangeParts: string[] = [];
+    if (opts.offset !== undefined) rangeParts.push(`offset ${opts.offset}`);
+    if (opts.limit !== undefined) rangeParts.push(`limit ${opts.limit}`);
+    checkMark(true, 'URL range applied', `${selected.length} of ${sitemapUrls.length} URLs (${rangeParts.join(', ')})`);
+  }
 
   console.log('');
 
@@ -336,6 +366,8 @@ export async function main(): Promise<void> {
     key: opts.key,
     sitemap: opts.sitemap,
     chunkSize: opts.chunkSize,
+    offset: opts.offset,
+    limit: opts.limit,
     dryRun: opts.dryRun ?? false,
     onProgress: ({ batch, totalBatches, urlCount }) => {
       if (spinner) {
