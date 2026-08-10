@@ -204,6 +204,10 @@ export async function run(options: NextIndexnowOptions = {}): Promise<NextIndexn
   const startTime = Date.now();
   const chunkSize = options.chunkSize ?? CHUNK_SIZE;
 
+  if (!Number.isInteger(chunkSize) || chunkSize < 1) {
+    throw new Error('chunkSize must be a positive integer');
+  }
+
   // 1. Validate environment & parse sitemap config
   const parsedConfig = validateEnvironment();
 

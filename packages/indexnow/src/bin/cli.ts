@@ -73,6 +73,22 @@ function parseNonNegativeInt(value: string): number {
 }
 
 /**
+ * Parse a positive integer CLI option value.
+ *
+ * @param {string} value - Raw string value from the command line.
+ *
+ * @returns {number} The parsed integer.
+ *
+ * @throws {InvalidArgumentError} If the value is not a positive integer.
+ */
+function parsePositiveInt(value: string): number {
+  if (!/^[1-9]\d*$/.test(value)) {
+    throw new InvalidArgumentError('must be a positive integer');
+  }
+  return Number.parseInt(value, 10);
+}
+
+/**
  * Print a checkmark or error icon with a status label and optional detail.
  *
  * @param {boolean} valid - Whether the check passed.
@@ -152,7 +168,7 @@ program
   .option('--site-url <url>', 'The site URL (e.g. https://example.com). Overrides next-sitemap.config value.')
   .option('--key <key>', 'IndexNow API key. Falls back to INDEXNOW_KEY environment variable or a built-in default key.')
   .option('--sitemap <path>', 'Path to the sitemap XML file')
-  .option('--chunk-size <number>', 'URLs per submission batch', (v) => Number.parseInt(v, 10), 100)
+  .option('--chunk-size <number>', 'URLs per submission batch (positive integer)', parsePositiveInt, 100)
   .option('-o, --offset <number>', 'Skip this many URLs from the start of the sitemap', parseNonNegativeInt)
   .option('-l, --limit <number>', 'Submit at most this many URLs (after offset)', parseNonNegativeInt)
   .option('-d, --dry-run', 'Preview URLs without submitting to the IndexNow API')

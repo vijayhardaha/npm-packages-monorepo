@@ -217,6 +217,24 @@ describe('run() — offset and limit', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Chunk size validation
+// ---------------------------------------------------------------------------
+
+describe('run() — chunk size validation', () => {
+  it('should throw for a zero chunk size', async () => {
+    await expect(run({ chunkSize: 0 })).rejects.toThrow('chunkSize must be a positive integer');
+  });
+
+  it('should throw for a negative chunk size', async () => {
+    await expect(run({ chunkSize: -5 })).rejects.toThrow('chunkSize must be a positive integer');
+  });
+
+  it('should throw for a non-integer chunk size', async () => {
+    await expect(run({ chunkSize: 10.5 })).rejects.toThrow('chunkSize must be a positive integer');
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Validation error paths
 // ---------------------------------------------------------------------------
 
