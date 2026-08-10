@@ -68,7 +68,7 @@ import { mergeWithType, validateUrl } from "@/utils";
 
 export type PersonOptions = { rootUrl: string };
 
-export function personSchema(options: PersonOptions, overrides?: Partial<Person>): Person {
+export function personSchema(options: PersonOptions, overrides?: Partial<Person>): Person & Record<string, unknown> {
   const rootUrl = validateUrl(options.rootUrl);
 
   const schema: Person = {
@@ -79,6 +79,8 @@ export function personSchema(options: PersonOptions, overrides?: Partial<Person>
   return mergeWithType(schema, overrides);
 }
 ```
+
+Schema functions declare their actual return type (`X & Record<string, unknown>`, what `mergeWithType` produces) so schema-dts entities stay compatible with `toGraph` and `JsonLd` without casts.
 
 ### Key Guidelines
 
@@ -154,7 +156,7 @@ The package provides the following schema types:
 Renders a JSON-LD script tag with XSS protection.
 
 ```tsx
-import JsonLd from "@vijayhardaha/schema-builder/react";
+import { JsonLd } from "@vijayhardaha/schema-builder/react";
 
 <JsonLd data={[personSchema(options), webSiteSchema(options)]} />;
 ```

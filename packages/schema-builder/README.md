@@ -37,7 +37,7 @@ const graph = toGraph(person, website);
 ### React
 
 ```tsx
-import JsonLd from "@vijayhardaha/schema-builder/react";
+import { JsonLd } from "@vijayhardaha/schema-builder/react";
 import { personSchema, webSiteSchema } from "@vijayhardaha/schema-builder";
 
 export default function MyPage() {

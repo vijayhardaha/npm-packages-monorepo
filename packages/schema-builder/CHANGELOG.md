@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-08-11
+
+### Fixed
+
+- **`JsonLd` declaration files**: The published `react` entry shipped `JsonLd.d.ts` with an unresolvable `../../utils/merge` import, breaking TypeScript consumers of `@vijayhardaha/schema-builder/react`. `JsonLd` now imports its dependencies via relative paths, and declarations are regenerated with `vite-plugin-dts@5.0.3`, emitting the correct `../utils/merge` path.
+
+- **`schema-dts` dependency**: Moved `schema-dts` from `devDependencies` to `dependencies` so the published core entry's declaration files (`personSchema`, `webSiteSchema`, etc.) resolve for consumers without a manual `schema-dts` install.
+
+- **`utils` chunk shadowing declarations**: Removed the `manualChunks` grouping that emitted `dist/utils.js`, which shadowed `dist/utils/index.d.ts` under bundler module resolution and made the core entry's exports (`toGraph`, `SchemaEntity`, etc.) unresolvable for TypeScript consumers.
+
+- **Schema-dts type compatibility**: All schema functions now declare their real return type (`X & Record<string, unknown>` — what `mergeWithType` already produced), and `toGraph`/`JsonLd` accept schema-dts entities. schema-dts v2 types include a `| string` union member, so the documented usage (`toGraph(personSchema(...), webSiteSchema(...))`, `<JsonLd data={[person, website]} />`) now typechecks without casts.
+
+### Docs
+
+- Corrected the React usage example to the named import (`import { JsonLd }`) — the entry exports named exports only, so the documented default import would fail at runtime.
+
 ## [1.2.0] - 2026-06-18
 
 ### Added
