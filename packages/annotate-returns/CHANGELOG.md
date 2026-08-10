@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4] — 2026-08-11
+
+### Fixed
+
+- **Glob exclude patterns now match nested files**: `**/` in `matchesExclude` matches zero or more directories, so patterns like `src/**/*.test.ts` correctly exclude test files (previously the zero-directory case never matched).
+- **Package `format:check` no longer fails on build artifacts**: Added `.prettierignore` covering `dist/` and `coverage/`, matching the sibling packages.
+
+### Changed
+
+- **Simplified `parseGitignore`**: Removed a dead if/else that pushed the same value from both branches.
+- **Restored 100% coverage**: Added a glob-exclude test and marked unreachable fallback paths with `v8 ignore` comments.
+
 ## [1.1.3] — 2026-06-17
 
 ### Changed

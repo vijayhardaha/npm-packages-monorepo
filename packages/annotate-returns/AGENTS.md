@@ -10,7 +10,7 @@
 cd packages/annotate-returns
 bun install
 bun run build     # builds dist/cli.js
-bun run test      # runs vitest (37 tests)
+bun run test      # runs vitest (42 tests)
 bun run tsc       # type-check
 ```
 
@@ -23,8 +23,8 @@ src/
   formatters.ts    → Output formatting (formatJson, printResults, printDryRun, printSummary)
   bin/cli.ts       → CLI entry point (Commander-based): main(), checkMark(), printFooter()
   __tests__/
-    index.test.ts        → 23 tests: annotation pipeline, dry-run, backup, tsconfig discovery
-    formatters.test.ts   → 14 tests: all output formatters
+    index.test.ts        → 27 tests: annotation pipeline, dry-run, backup, tsconfig discovery, exclude globs, gitignore
+    formatters.test.ts   → 15 tests: all output formatters
 dist/
   cli.js           → Built CLI binary (produced by vite build)
 ```
