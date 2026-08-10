@@ -20,7 +20,7 @@ bun run tsc       # type-check
 src/
   bin/cli.ts       → CLI entry point (Commander): main(), displayResults(), checkMark(), printFooter(), printFailures()
   index.ts         → Core library: run() + helpers (validateEnvironment, resolveSiteConfig, resolveKeyValue, loadSitemapUrls, submitAllUrls)
-  utils.ts         → Validation & helpers (validateSiteUrl, validateNextProject, validateDotNext, validateNextSitemapConfig, readSitemapConfig, ensureKeyFile, readSitemap, submitUrls)
+  utils.ts         → Validation & helpers (validateSiteUrl, validateNextProject, validateDotNext, validateNextSitemapConfig, readSitemapConfig, ensureKeyFile, resolveSitemapPath, readSitemap, submitUrls, applyOffsetLimit)
   constants.ts     → Shared constants (API URL, filenames, chunk size)
   types.ts         → TypeScript interfaces (NextIndexnowOptions, NextIndexnowResult, NextSitemapConfig)
   __tests__/
@@ -41,6 +41,7 @@ CLI args (commander)
       → resolveSiteConfig()         CLI --site-url overrides config
       → resolveKeyValue()           CLI --key / INDEXNOW_KEY env / built-in default key
       → loadSitemapUrls()           reads & parses sitemap XML
+      → applyOffsetLimit()          CLI --offset/--limit slice the URL list
       → submitAllUrls()             submits URLs to IndexNow API in chunks (default 100)
   → displayResults()                [src/bin/cli.ts] — color-coded checkmark summary
   → printFooter()                   [src/bin/cli.ts] — single-line result message with emoji
@@ -97,6 +98,8 @@ All 10 urls submitted to IndexNow successfully! 🥳  ← lowercase in prose, em
 | `--key <key>`           | IndexNow API key (falls back to INDEXNOW_KEY env or built-in default) |
 | `--sitemap <path>`      | Path to sitemap XML file                                              |
 | `--chunk-size <number>` | URLs per submission batch (default: 100)                              |
+| `-o, --offset <number>` | Skip this many URLs from the start of the sitemap                     |
+| `-l, --limit <number>`  | Submit at most this many URLs (after offset)                          |
 | `-d, --dry-run`         | Preview URLs without submitting                                       |
 | `-h, --help`            | Show help                                                             |
 | `--version`             | Show version                                                          |
@@ -112,6 +115,7 @@ Before submitting, the tool validates:
 5. **API key** — Provided via `--key` option, `INDEXNOW_KEY` env variable, or built-in default key
 6. **Key file** — `public/<key>.txt` exists with matching content (auto-created if missing)
 7. **Sitemap file** — Parsable XML with at least one `<loc>` URL
+8. **Range options** — `-o, --offset` and `-l, --limit` must be non-negative integers when provided
 
 ## Error Handling
 

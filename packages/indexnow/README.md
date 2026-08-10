@@ -29,6 +29,10 @@ npx next-indexnow --key my-api-key
 # Use a custom sitemap path
 npx next-indexnow --sitemap ./public/sitemap.xml
 
+# Submit only a slice of the sitemap (avoid bulk submission)
+npx next-indexnow -o 0 -l 50
+npx next-indexnow -o 50 -l 50
+
 # Preview URLs without submitting
 npx next-indexnow --dry-run
 ```
@@ -77,6 +81,8 @@ All 10 urls submitted to IndexNow successfully! 🥳
 | `--key <key>`           | IndexNow API key. Falls back to `INDEXNOW_KEY` env variable or a built-in default |
 | `--sitemap <path>`      | Path to the sitemap XML file                                                      |
 | `--chunk-size <number>` | URLs per submission batch (default: 100)                                          |
+| `-o, --offset <number>` | Skip this many URLs from the start of the sitemap                                 |
+| `-l, --limit <number>`  | Submit at most this many URLs (after offset)                                      |
 | `-d, --dry-run`         | Preview URLs without submitting to the IndexNow API                               |
 | `-h, --help`            | Show help                                                                         |
 | `--version`             | Show version                                                                      |
@@ -89,8 +95,9 @@ All 10 urls submitted to IndexNow successfully! 🥳
 4. **Resolves** the API key from CLI option, `INDEXNOW_KEY` env variable, or a built-in default key
 5. **Creates** the IndexNow verification file at `public/<key>.txt`
 6. **Parses** all `<loc>` URLs from the sitemap XML
-7. **Submits** URLs in batches (default 100) to the IndexNow API
-8. **Reports** results with per-chunk success/failure details
+7. **Applies** the `-o, --offset` / `-l, --limit` range to the parsed URLs
+8. **Submits** URLs in batches (default 100) to the IndexNow API
+9. **Reports** results with per-chunk success/failure details
 
 ### Environment Variables
 
@@ -114,19 +121,21 @@ console.log(`Found ${result.urlsFound} URLs`);
 
 ### `NextIndexnowOptions`
 
-| Option      | Type      | Default          | Description                 |
-| ----------- | --------- | ---------------- | --------------------------- |
-| `siteUrl`   | `string`  | —                | Site URL (overrides config) |
-| `key`       | `string`  | built-in default | IndexNow API key            |
-| `sitemap`   | `string`  | —                | Custom sitemap path         |
-| `chunkSize` | `number`  | `100`            | URLs per submission batch   |
-| `dryRun`    | `boolean` | `false`          | Preview without submitting  |
+| Option      | Type      | Default          | Description                       |
+| ----------- | --------- | ---------------- | --------------------------------- |
+| `siteUrl`   | `string`  | —                | Site URL (overrides config)       |
+| `key`       | `string`  | built-in default | IndexNow API key                  |
+| `sitemap`   | `string`  | —                | Custom sitemap path               |
+| `chunkSize` | `number`  | `100`            | URLs per submission batch         |
+| `offset`    | `number`  | —                | URLs to skip from the start       |
+| `limit`     | `number`  | —                | Max URLs to submit (after offset) |
+| `dryRun`    | `boolean` | `false`          | Preview without submitting        |
 
 ### `NextIndexnowResult`
 
 ```typescript
 interface NextIndexnowResult {
-  urlsFound: number; // Total URLs extracted from sitemap
+  urlsFound: number; // URLs selected after offset/limit
   urlsSubmitted: number; // Successfully submitted URLs
   urlsFailed: number; // URLs that failed to submit
   chunks: SubmissionResult[];

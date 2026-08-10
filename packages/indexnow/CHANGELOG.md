@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] — 2026-08-11
+
+### Added
+
+- **`--offset`/`-o` option**: Skips the first N URLs from the sitemap before submission.
+- **`--limit`/`-l` option**: Submits at most N URLs (after offset) to avoid bulk submission issues.
+- **`applyOffsetLimit` helper**: Applies the offset/limit range to the parsed URL list with non-negative integer validation.
+- **Range display**: The CLI shows `✔ URL range applied: X of Y URLs (offset N, limit N)` when either option is used.
+- **Tests**: Added 11 `applyOffsetLimit` tests and 5 `run()` offset/limit tests (100% line coverage maintained).
+
 ## [1.0.1] — 2026-07-18
 
 ### Added
