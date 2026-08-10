@@ -67,14 +67,6 @@ export default defineConfig({
         // Keep entry and chunk names stable in dist
         entryFileNames: '[name].js',
         chunkFileNames: '[name].js',
-
-        // Group shared utility modules into a dedicated chunk
-        manualChunks(id) {
-          if (id.includes('/utils/')) {
-            return 'utils';
-          }
-          return;
-        },
       },
     },
 

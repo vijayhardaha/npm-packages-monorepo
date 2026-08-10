@@ -13,9 +13,12 @@ export type BlogPostingOptions = { rootUrl: string; path: string };
  * @param {BlogPostingOptions} options - Post metadata including root URL, path, and optional author.
  * @param {Partial<BlogPosting>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {BlogPosting} A BlogPosting schema entity linked to the publisher and main entity page.
+ * @returns {BlogPosting & Record<string, unknown>} A BlogPosting schema entity linked to the publisher and main entity page.
  */
-export function blogPostingSchema(options: BlogPostingOptions, overrides?: Partial<BlogPosting>): BlogPosting {
+export function blogPostingSchema(
+  options: BlogPostingOptions,
+  overrides?: Partial<BlogPosting>
+): BlogPosting & Record<string, unknown> {
   const rootUrl = validateUrl(options.rootUrl);
   const canonicalUrl = resolveUrl(rootUrl, options.path);
   const orgId = buildId(rootUrl, 'organization');

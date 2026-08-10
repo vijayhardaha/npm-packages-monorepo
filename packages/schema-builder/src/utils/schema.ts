@@ -24,13 +24,20 @@ export function buildId(url: string, id: string): string {
  * Wraps entities in a `@graph` structure for multiple schemas.
  * Used when you need to return multiple interconnected schemas.
  *
- * @param {...Record<string, unknown>} entities - Schema entities to include in the graph.
+ * Accepts any object, including schema-dts types (`Person`, `WebSite`, etc.)
+ * which do not structurally satisfy `Record<string, unknown>`.
  *
- * @returns {Record<string, unknown>} A JSON-LD graph object with `@context` and `@graph`.
+ * @template T - The schema entity tuple (inferred from the provided entities).
+ *
+ * @param {...T} entities - Schema entities to include in the graph.
+ *
+ * @returns {{ '@context': 'https://schema.org'; '@graph': T } & Record<string, unknown>} A JSON-LD graph object with `@context` and `@graph`.
  *
  * @throws {Error} If no entities are provided or any entity is not a plain object.
  */
-export function toGraph(...entities: Record<string, unknown>[]): Record<string, unknown> {
+export function toGraph<T extends object[]>(
+  ...entities: T
+): { '@context': 'https://schema.org'; '@graph': T } & Record<string, unknown> {
   if (entities.length === 0) {
     throw new Error('At least one schema entity is required');
   }

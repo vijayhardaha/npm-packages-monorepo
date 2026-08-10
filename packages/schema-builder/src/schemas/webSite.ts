@@ -11,9 +11,12 @@ export type WebSiteOptions = { rootUrl: string };
  * @param {WebSiteOptions} options - The root URL and optional main entity reference.
  * @param {Partial<WebSite>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {WebSite} A WebSite schema entity with author and language metadata.
+ * @returns {WebSite & Record<string, unknown>} A WebSite schema entity with author and language metadata.
  */
-export function webSiteSchema(options: WebSiteOptions, overrides?: Partial<WebSite>): WebSite {
+export function webSiteSchema(
+  options: WebSiteOptions,
+  overrides?: Partial<WebSite>
+): WebSite & Record<string, unknown> {
   const rootUrl = validateUrl(options.rootUrl);
   const personId = buildId(rootUrl, 'person');
   const orgId = buildId(rootUrl, 'organization');

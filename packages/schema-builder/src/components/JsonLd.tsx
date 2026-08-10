@@ -1,7 +1,9 @@
 import { type JSX } from 'react';
 
-import type { SchemaEntity } from '@/utils/merge';
-import { toGraph } from '@/utils/schema';
+// Relative imports (instead of the `@/` alias) so vite-plugin-dts emits correct
+// declaration paths — the alias rewrite produced a broken '../../utils/merge'
+// reference in the published 1.2.0 tarball, breaking TS consumers of the react entry.
+import { toGraph } from '../utils/schema';
 
 /**
  * Serializes data to JSON and escapes HTML script-closing tags to prevent XSS injection.
@@ -17,10 +19,12 @@ export function safeJsonLd(data: unknown): string {
 /**
  * Renders a Schema.org JSON-LD script tag with a graph of structured data entities.
  *
- * @param {{ data: SchemaEntity[] }} props - An array of Schema.org entity objects to embed.
+ * Accepts schema-dts entities (Person, WebSite, etc.) as well as plain objects.
+ *
+ * @param {{ data: object[] }} props - An array of Schema.org entity objects to embed.
  *
  * @returns {JSX.Element} A script element containing the serialized JSON-LD graph.
  */
-export default function JsonLd({ data }: { data: SchemaEntity[] }): JSX.Element {
+export default function JsonLd({ data }: { data: object[] }): JSX.Element {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(toGraph(...data)) }} />;
 }

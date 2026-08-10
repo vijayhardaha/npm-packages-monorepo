@@ -25,12 +25,12 @@ export type SoftwareAppOptions = {
  * @param {SoftwareAppOptions} options - Application metadata including name, URL, and category.
  * @param {Partial<SoftwareApplication>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {SoftwareApplication} A SoftwareApplication schema entity with offers and authorship references.
+ * @returns {SoftwareApplication & Record<string, unknown>} A SoftwareApplication schema entity with offers and authorship references.
  */
 export function softwareAppSchema(
   options: SoftwareAppOptions,
   overrides?: Partial<SoftwareApplication>
-): SoftwareApplication {
+): SoftwareApplication & Record<string, unknown> {
   const rootUrl = validateUrl(options.rootUrl);
   const canonicalUrl = resolveUrl(rootUrl, options.path);
   const orgId = buildId(rootUrl, 'organization');

@@ -14,9 +14,12 @@ export type BreadcrumbOptions = { rootUrl: string; items: BreadcrumbItem[] };
  * @param {BreadcrumbOptions} options - The root URL and ordered breadcrumb items.
  * @param {Partial<BreadcrumbList>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {BreadcrumbList} A BreadcrumbList schema entity with positioned list items.
+ * @returns {BreadcrumbList & Record<string, unknown>} A BreadcrumbList schema entity with positioned list items.
  */
-export function breadcrumbSchema(options: BreadcrumbOptions, overrides?: Partial<BreadcrumbList>): BreadcrumbList {
+export function breadcrumbSchema(
+  options: BreadcrumbOptions,
+  overrides?: Partial<BreadcrumbList>
+): BreadcrumbList & Record<string, unknown> {
   const rootUrl = validateUrl(options.rootUrl);
   const { items } = options;
   const lastItem = items[items.length - 1];

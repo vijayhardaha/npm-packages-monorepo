@@ -82,9 +82,9 @@ function buildPersonSchema(rootUrl: string, personId: string): Person {
  * @param {PersonOptions} options - The root URL and optional organization reference.
  * @param {Partial<Person>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {Person} A Person schema entity populated with creator profile data.
+ * @returns {Person & Record<string, unknown>} A Person schema entity populated with creator profile data.
  */
-export function personSchema(options: PersonOptions, overrides?: Partial<Person>): Person {
+export function personSchema(options: PersonOptions, overrides?: Partial<Person>): Person & Record<string, unknown> {
   const rootUrl = validateUrl(options.rootUrl);
   const personId = buildId(rootUrl, 'person');
   const schema = buildPersonSchema(rootUrl, personId);

@@ -13,9 +13,9 @@ export type WebApiOptions = { rootUrl: string; path: string; price?: number };
  * @param {WebApiOptions} options - Application metadata including name, URL, and category.
  * @param {Partial<WebAPI>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {WebAPI} A WebAPI schema entity with offers and authorship references.
+ * @returns {WebAPI & Record<string, unknown>} A WebAPI schema entity with offers and authorship references.
  */
-export function webApiSchema(options: WebApiOptions, overrides?: Partial<WebAPI>): WebAPI {
+export function webApiSchema(options: WebApiOptions, overrides?: Partial<WebAPI>): WebAPI & Record<string, unknown> {
   const rootUrl = validateUrl(options.rootUrl);
   const canonicalUrl = resolveUrl(rootUrl, options.path);
   const orgId = buildId(rootUrl, 'organization');

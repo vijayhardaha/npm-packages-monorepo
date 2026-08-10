@@ -44,4 +44,10 @@ describe('toGraph', () => {
     // expect: throws when no entities provided
     expect(() => toGraph()).toThrow('At least one schema entity is required');
   });
+
+  // it: should throw for non-object entities (e.g. arrays)
+  it('should throw for non-object entities', () => {
+    // expect: throws when an array is passed as a schema entity
+    expect(() => toGraph([1, 2])).toThrow('All entities must be plain objects');
+  });
 });

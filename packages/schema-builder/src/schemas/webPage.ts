@@ -19,9 +19,9 @@ export type WebPageOptions = {
  * @param {WebPageOptions} options - Page metadata including URL, name, and type.
  * @param {Partial<WebPage>} [overrides] - Optional property overrides.
  *
- * @returns {WebPage} A WebPage schema entity.
+ * @returns {WebPage & Record<string, unknown>} A WebPage schema entity.
  */
-function buildWebPageSchema(options: WebPageOptions, overrides?: Partial<WebPage>): WebPage {
+function buildWebPageSchema(options: WebPageOptions, overrides?: Partial<WebPage>): WebPage & Record<string, unknown> {
   const rootUrl = validateUrl(options.rootUrl);
   const canonicalUrl = resolveUrl(rootUrl, options.path);
   const personId = buildId(rootUrl, 'person');
@@ -66,9 +66,12 @@ function buildWebPageSchema(options: WebPageOptions, overrides?: Partial<WebPage
  * @param {WebPageOptions} options - Page metadata including URL, name, and type.
  * @param {Partial<WebPage>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {WebPage} A WebPage schema entity linked to the site, author, and publisher.
+ * @returns {WebPage & Record<string, unknown>} A WebPage schema entity linked to the site, author, and publisher.
  */
-export function webPageSchema(options: WebPageOptions, overrides?: Partial<WebPage>): WebPage {
+export function webPageSchema(
+  options: WebPageOptions,
+  overrides?: Partial<WebPage>
+): WebPage & Record<string, unknown> {
   return buildWebPageSchema(options, overrides);
 }
 
@@ -78,10 +81,13 @@ export function webPageSchema(options: WebPageOptions, overrides?: Partial<WebPa
  * @param {WebPageOptions} options - Page metadata including URL, name, and description.
  * @param {Partial<AboutPage>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {AboutPage} An AboutPage schema entity.
+ * @returns {AboutPage & Record<string, unknown>} An AboutPage schema entity.
  */
-export function aboutPageSchema(options: WebPageOptions, overrides?: Partial<AboutPage>): AboutPage {
-  return buildWebPageSchema({ ...options, type: 'AboutPage' }, overrides) as AboutPage;
+export function aboutPageSchema(
+  options: WebPageOptions,
+  overrides?: Partial<AboutPage>
+): AboutPage & Record<string, unknown> {
+  return buildWebPageSchema({ ...options, type: 'AboutPage' }, overrides) as AboutPage & Record<string, unknown>;
 }
 
 /**
@@ -90,8 +96,11 @@ export function aboutPageSchema(options: WebPageOptions, overrides?: Partial<Abo
  * @param {WebPageOptions} options - Page metadata including URL, name, and description.
  * @param {Partial<ContactPage>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {ContactPage} A ContactPage schema entity.
+ * @returns {ContactPage & Record<string, unknown>} A ContactPage schema entity.
  */
-export function contactPageSchema(options: WebPageOptions, overrides?: Partial<ContactPage>): ContactPage {
-  return buildWebPageSchema({ ...options, type: 'ContactPage' }, overrides) as ContactPage;
+export function contactPageSchema(
+  options: WebPageOptions,
+  overrides?: Partial<ContactPage>
+): ContactPage & Record<string, unknown> {
+  return buildWebPageSchema({ ...options, type: 'ContactPage' }, overrides) as ContactPage & Record<string, unknown>;
 }

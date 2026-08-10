@@ -11,9 +11,12 @@ export type OrganizationOptions = { rootUrl: string };
  * @param {OrganizationOptions} options - The root URL for generating organization identifiers.
  * @param {Partial<Organization>} [overrides] - Optional property overrides to merge into the schema.
  *
- * @returns {Organization} An Organization schema entity with logo and founder references.
+ * @returns {Organization & Record<string, unknown>} An Organization schema entity with logo and founder references.
  */
-export function organizationSchema(options: OrganizationOptions, overrides?: Partial<Organization>): Organization {
+export function organizationSchema(
+  options: OrganizationOptions,
+  overrides?: Partial<Organization>
+): Organization & Record<string, unknown> {
   const rootUrl = validateUrl(options.rootUrl);
   const personId = buildId(rootUrl, 'person');
   const orgId = buildId(rootUrl, 'organization');
