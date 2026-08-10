@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`--limit`/`-l` option**: Submits at most N URLs (after offset) to avoid bulk submission issues.
 - **`applyOffsetLimit` helper**: Applies the offset/limit range to the parsed URL list with non-negative integer validation.
 - **Range display**: The CLI shows `✔ URL range applied: X of Y URLs (offset N, limit N)` when either option is used.
+- **Chunk size validation**: `--chunk-size` rejects zero, negative, and non-integer values instead of submitting nothing or looping.
 - **Tests**: Added 11 `applyOffsetLimit` tests and 5 `run()` offset/limit tests (100% line coverage maintained).
 
 ## [1.0.1] — 2026-07-18

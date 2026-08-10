@@ -97,7 +97,7 @@ All 10 urls submitted to IndexNow successfully! 🥳  ← lowercase in prose, em
 | `--site-url <url>`      | Site URL (overrides next-sitemap.config value)                        |
 | `--key <key>`           | IndexNow API key (falls back to INDEXNOW_KEY env or built-in default) |
 | `--sitemap <path>`      | Path to sitemap XML file                                              |
-| `--chunk-size <number>` | URLs per submission batch (default: 100)                              |
+| `--chunk-size <number>` | URLs per submission batch (positive integer, default: 100)            |
 | `-o, --offset <number>` | Skip this many URLs from the start of the sitemap                     |
 | `-l, --limit <number>`  | Submit at most this many URLs (after offset)                          |
 | `-d, --dry-run`         | Preview URLs without submitting                                       |
