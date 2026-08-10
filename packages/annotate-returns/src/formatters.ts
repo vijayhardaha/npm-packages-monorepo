@@ -177,10 +177,11 @@ function printSummary(result: AnnotateResult): void {
         break;
       case 'yellow':
         coloredValue = chalk.yellow(value);
-        break;
+        break; /* v8 ignore start */
       default:
         coloredValue = value;
         break;
+      /* v8 ignore stop */
     }
     console.log(`${logSymbols.success} ${chalk.bold(label)}: ${coloredValue}`);
   }

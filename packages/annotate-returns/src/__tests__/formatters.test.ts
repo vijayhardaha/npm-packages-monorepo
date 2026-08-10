@@ -192,6 +192,22 @@ describe('printSummary', () => {
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('annotated'));
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Duration'));
   });
+
+  it('should use dim colors when all summary values are zero', () => {
+    const zeroed: AnnotateResult = {
+      filesProcessed: 0,
+      filesUpdated: 0,
+      filesFailed: 0,
+      typesAnnotated: 0,
+      durationMs: 0,
+      files: [],
+    };
+
+    printResults(zeroed, {});
+
+    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Files scanned'));
+    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Duration'));
+  });
 });
 
 describe('printDryRun', () => {

@@ -153,6 +153,14 @@ describe('annotate() — edge cases (missing configs)', () => {
     expect(result.filesProcessed).toBe(1);
   });
 
+  it('should append glob for directory includes ending with a trailing slash', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    mkdirSync(join(tmpDir, 'mydir'), { recursive: true });
+    writeFixture('mydir/test.ts', GREET_SRC);
+    const result = await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [tmpDir + '/mydir/'] });
+    expect(result.filesProcessed).toBe(1);
+  });
+
   it('should cleanly ignore globs or non-existent paths when trying to expand directories', async () => {
     writeFixture('tsconfig.json', TSCONFIG);
     const result = await annotate({
@@ -372,8 +380,16 @@ describe('annotate() — tsconfig discovery', () => {
     // chdir to walkDir so tsconfig.json resolves to a nonexistent path
     process.chdir(walkDir);
 
+    // Entries without a tsconfig exercise the skip branches of the scan:
+    // hidden dirs and ignore dirs are skipped, and regular dirs without a
+    // tsconfig fall through to the next entry. Named so they sort before the
+    // matching directory, ensuring every branch is visited.
+    mkdirSync(join(walkDir, '.hidden'), { recursive: true });
+    mkdirSync(join(walkDir, 'node_modules'), { recursive: true });
+    mkdirSync(join(walkDir, 'empty'), { recursive: true });
+
     // Create a subdirectory one level deep with its own tsconfig.json
-    const appsDir = join(walkDir, 'apps');
+    const appsDir = join(walkDir, 'zapps');
     mkdirSync(appsDir, { recursive: true });
     writeFileSync(join(appsDir, 'tsconfig.json'), TSCONFIG, 'utf-8');
     writeFileSync(join(appsDir, 'greet.ts'), GREET_SRC, 'utf-8');
@@ -384,6 +400,18 @@ describe('annotate() — tsconfig discovery', () => {
     expect(result.filesProcessed).toBe(1);
     expect(result.filesUpdated).toBe(1);
     expect(result.typesAnnotated).toBe(1);
+  });
+
+  it('should return empty when walking up from include dirs reaches the filesystem root', async () => {
+    // chdir to walkDir (no tsconfig.json anywhere above it) and include a
+    // real file there, so tsconfig discovery walks up to the root and gives up.
+    process.chdir(walkDir);
+    writeFileSync(join(walkDir, 'greet.ts'), GREET_SRC, 'utf-8');
+
+    const result = await annotate({ include: [join(walkDir, 'greet.ts')] });
+
+    expect(result.filesProcessed).toBe(0);
+    expect(result.filesUpdated).toBe(0);
   });
 });
 
@@ -405,6 +433,50 @@ describe('annotate() — exclude patterns', () => {
 
     expect(result.filesProcessed).toBe(1);
     expect(result.filesUpdated).toBe(0);
+  });
+
+  it('should exclude nested files matching glob patterns at any depth', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    writeFixture('greet.ts', GREET_SRC);
+    mkdirSync(join(tmpDir, 'src/nested/deep'), { recursive: true });
+    writeFixture('src/util.test.ts', GREET_SRC);
+    writeFixture('src/nested/deep/util.test.ts', GREET_SRC);
+
+    const result = await annotate({
+      tsconfig: join(tmpDir, 'tsconfig.json'),
+      include: [join(tmpDir, '**/*.ts')],
+      exclude: [join(tmpDir, 'src/**/*.test.ts')],
+    });
+
+    expect(result.filesProcessed).toBe(1);
+    expect(result.filesUpdated).toBe(1);
+  });
+});
+
+describe('annotate() — gitignore patterns', () => {
+  it('should exclude files matching gitignore patterns', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    writeFixture('.gitignore', ['generated/', 'notes.ts', 'util', '*.test.ts'].join('\n'));
+    writeFixture('greet.ts', GREET_SRC);
+    writeFixture('notes.ts', GREET_SRC);
+    writeFixture('util.ts', GREET_SRC);
+    writeFixture('util.test.ts', GREET_SRC);
+    mkdirSync(join(tmpDir, 'generated'), { recursive: true });
+    writeFixture('generated/gen.ts', GREET_SRC);
+
+    const result = await annotate({
+      tsconfig: join(tmpDir, 'tsconfig.json'),
+      include: [
+        join(tmpDir, 'greet.ts'),
+        join(tmpDir, 'notes.ts'),
+        join(tmpDir, 'util.ts'),
+        join(tmpDir, 'util.test.ts'),
+        join(tmpDir, 'generated/gen.ts'),
+      ],
+    });
+
+    expect(result.filesProcessed).toBe(1);
+    expect(result.filesUpdated).toBe(1);
   });
 });
 

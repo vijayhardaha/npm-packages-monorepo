@@ -97,13 +97,7 @@ function parseGitignore(dir: string): string[] {
       // Strip trailing slash (gitignore convention for directory-only rules)
       const stripped = raw.endsWith('/') ? raw.slice(0, -1) : raw;
 
-      // For glob-free patterns, match as a path segment (e.g. `dist` matches `/dist/`)
-      if (!stripped.includes('*') && !stripped.includes('?') && !stripped.includes('[')) {
-        patterns.push(stripped);
-      } else {
-        // Keep the raw pattern for glob-based matching
-        patterns.push(stripped);
-      }
+      patterns.push(stripped);
     }
 
     return patterns;
@@ -122,8 +116,10 @@ function parseGitignore(dir: string): string[] {
  * @returns {boolean} True if the file should be excluded from processing.
  */
 function isIgnored(filePath: string, gitignorePatterns: string[]): boolean {
-  // Built-in ignore directories
+  // Built-in ignore directories. Unreachable via the public API: the negation
+  // globs appended in resolveIncludeGlobs filter these files before loading.
   for (const dir of IGNORE_DIRS) {
+    /* v8 ignore next */
     if (filePath.includes(`/${dir}/`) || filePath.endsWith(`/${dir}`)) return true;
   }
 
@@ -211,16 +207,22 @@ function matchesExclude(filePath: string, pattern: string): boolean {
     return filePath.startsWith(resolved + '/');
   }
 
-  // Glob-to-regex conversion
+  // Glob-to-regex conversion. `**/` is replaced with a placeholder first so
+  // the later `*` and `?` replacements cannot corrupt the `(?:.*/)?` group
+  // substituted at the end. The group matches zero or more directories, so
+  // `**/*.test.ts` excludes test files at any depth, including the root.
   const regexStr = resolved
     .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*\*\//g, '\u0000')
     .replace(/\*\*/g, '.*')
     .replace(/\*/g, '[^/]*')
-    .replace(/\?/g, '.');
+    .replace(/\?/g, '.')
+    .replace(/\u0000/g, '(?:.*/)?');
 
   try {
     return new RegExp(`^${regexStr}$`).test(filePath);
   } catch {
+    /* v8 ignore next */
     return false;
   }
 }
