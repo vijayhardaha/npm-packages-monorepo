@@ -7,3 +7,4 @@ export { softwareAppSchema, type SoftwareAppOptions } from './softwareApp';
 export { breadcrumbSchema, type BreadcrumbOptions, type BreadcrumbItem } from './breadCrumb';
 export { collectionPageSchema, type CollectionPageOptions } from './collectionPage';
 export { blogPostingSchema, type BlogPostingOptions } from './blogPosting';
+export { faqPageSchema, type FaqPageOptions, type FaqPageItem } from './faqPage';
