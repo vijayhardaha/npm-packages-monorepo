@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-08-18
+
+### Added
+
+- **`faqPageSchema` function**: New Schema.org FAQPage builder for generating Google FAQ rich-result structured data from questions and answers, with canonical URLs, linked WebPage entities, and property overrides.
+
+### Docs
+
+- Added `faqPageSchema` to the API reference and feature list.
+
+### Tests
+
+- Added coverage for FAQPage output, empty item lists, overrides, and invalid URLs.
+
 ## [1.2.1] - 2026-08-11
 
 ### Fixed

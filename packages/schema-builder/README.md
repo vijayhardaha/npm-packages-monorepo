@@ -12,6 +12,7 @@ Reusable Schema.org structured data utilities, types, and React components with 
 - React components for JSON-LD script tags
 - Utility functions for merging and validating schemas
 - Comprehensive test coverage
+- Builders for common Schema.org entities, including FAQ rich-result pages
 - [100% test coverage](CHANGELOG.md)
 
 ## Installation
@@ -69,6 +70,7 @@ export default function MyPage() {
 | `webApiSchema`         | WebAPI              | WebAPI with pricing and platform   |
 | `softwareAppSchema`    | SoftwareApplication | Software application with pricing  |
 | `breadcrumbSchema`     | BreadcrumbList      | Navigation breadcrumb list         |
+| `faqPageSchema`        | FAQPage             | FAQ rich result                    |
 
 ### Utilities
 
