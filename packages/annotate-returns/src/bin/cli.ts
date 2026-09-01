@@ -22,6 +22,7 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 import chalk from 'chalk';
@@ -82,6 +83,28 @@ function printFooter(result: AnnotateResult): void {
   } else {
     console.log(chalk.green(`All ${result.filesUpdated} files annotated successfully! 🥳`));
   }
+}
+
+/**
+ * Prompt the user for a Y/n confirmation, defaulting to Y on empty input.
+ *
+ * Non-interactive stdin (piped/CI) auto-confirms so scripts aren't blocked.
+ *
+ * @returns {Promise<boolean>} `true` when the user confirms (or stdin is non-interactive), `false` otherwise.
+ */
+export function confirm(): Promise<boolean> {
+  if (!process.stdin.isTTY) {
+    return Promise.resolve(true);
+  }
+
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolvePrompt) => {
+    rl.question(`${chalk.cyan('?')} Continue? ${chalk.dim('(Y/n)')} `, (answer) => {
+      rl.close();
+      const normalized = answer.trim().toLowerCase();
+      resolvePrompt(normalized === '' || normalized === 'y' || normalized === 'yes');
+    });
+  });
 }
 
 // ── Ctrl+C handling ────────────────────────────────────────────────────
@@ -217,6 +240,16 @@ export async function main(): Promise<void> {
       checkMark(true, 'tsconfig found', resolvedConfig);
     } else {
       checkMark(false, 'tsconfig not found', opts.tsconfig);
+    }
+
+    // 2a. Confirm before modifying files (skip for non-modifying modes)
+    const willModify = !opts.dryRun && !opts.json && !opts.check;
+    if (willModify && resolvedConfig) {
+      const ok = await confirm();
+      if (!ok) {
+        console.log(chalk.yellow('Aborted by user.'));
+        process.exit(0);
+      }
     }
   }
 
