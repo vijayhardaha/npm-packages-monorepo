@@ -29,6 +29,7 @@ import ora from 'ora';
 
 import { DEFAULT_INDEXNOW_KEY } from '../constants.ts';
 import { run } from '../index.ts';
+import { confirm, promptApiKey, promptSiteUrl } from '../prompts.ts';
 import type { NextIndexnowResult, NextSitemapConfig } from '../types.ts';
 import {
   validateNextProject,
@@ -40,6 +41,7 @@ import {
   resolveSitemapPath,
   readSitemap,
   applyOffsetLimit,
+  validateSiteReachable,
 } from '../utils.ts';
 
 // ── ASCII Banner ───────────────────────────────────────────────────────
@@ -232,19 +234,21 @@ function displayResults(result: NextIndexnowResult): void {
 /**
  * Run validation checks and display checkmarks, returning parsed state.
  *
+ * When the resolved site URL is unreachable or the API key falls back to
+ * the built-in default, the user is prompted interactively (skipped when
+ * stdin is not a TTY).
+ *
  * @param {object} opts - CLI options for site URL and API key.
  * @param {string} [opts.siteUrl] - Override site URL from --site-url option.
  * @param {string} [opts.key] - Override API key from --key option.
  *
  * @returns {{ parsedConfig: NextSitemapConfig; siteUrl: string; siteHost: string; key: string; keyLocation: string }} Resolved configuration values.
  */
-function runValidationChecks(opts: { siteUrl?: string; key?: string }): {
-  parsedConfig: NextSitemapConfig;
-  siteUrl: string;
-  siteHost: string;
-  key: string;
-  keyLocation: string;
-} {
+// fallow-ignore-next-line complexity
+async function runValidationChecks(opts: {
+  siteUrl?: string;
+  key?: string;
+}): Promise<{ parsedConfig: NextSitemapConfig; siteUrl: string; siteHost: string; key: string; keyLocation: string }> {
   // 1. Next.js project check
   const projectCheck = validateNextProject();
   if (!projectCheck.valid) {
@@ -280,25 +284,48 @@ function runValidationChecks(opts: { siteUrl?: string; key?: string }): {
     process.exit(1);
   }
 
-  // 5. Validate site URL
-  const siteUrl = opts.siteUrl ?? parsedConfig.siteUrl;
-  const urlValidation = validateSiteUrl(siteUrl);
+  // 5. Resolve site URL — interactive prompt if validation or fetch test fails
+  let siteUrl = opts.siteUrl ?? parsedConfig.siteUrl;
+  let urlValidation = validateSiteUrl(siteUrl);
+
   if (!urlValidation.valid) {
     checkMark(false, 'Site URL', urlValidation.error);
-    console.log(chalk.red(`\n  ${urlValidation.error}`));
-    process.exit(1);
+  } else {
+    const reachable = await validateSiteReachable(siteUrl);
+    if (!reachable.valid) {
+      checkMark(false, 'Site URL reachable', reachable.error);
+      urlValidation = { valid: false, error: reachable.error };
+    }
   }
+
+  if (!urlValidation.valid) {
+    const prompted = await promptSiteUrl();
+    const reachable = await validateSiteReachable(prompted);
+    if (!reachable.valid) {
+      console.log(chalk.red(`  ${reachable.error}`));
+      process.exit(1);
+    }
+    siteUrl = prompted;
+  }
+
   const siteHost = new URL(siteUrl).host;
   checkMark(true, 'Site URL resolved', siteHost);
 
-  // 6. Resolve API key
-  const key = opts.key ?? process.env.INDEXNOW_KEY ?? DEFAULT_INDEXNOW_KEY;
+  // 6. Resolve API key — prompt user when falling back to built-in default
+  let key: string;
   if (opts.key) {
+    key = opts.key;
     checkMark(true, 'API key provided', 'via --key option');
   } else if (process.env.INDEXNOW_KEY) {
+    key = process.env.INDEXNOW_KEY;
     checkMark(true, 'API key resolved', 'via INDEXNOW_KEY env');
   } else {
-    checkMark(true, 'API key resolved', 'using built-in default key');
+    key = await promptApiKey(DEFAULT_INDEXNOW_KEY);
+    checkMark(
+      true,
+      'API key resolved',
+      key === DEFAULT_INDEXNOW_KEY ? 'using built-in default key' : 'using custom key'
+    );
   }
 
   // 7. Ensure key file
@@ -320,6 +347,9 @@ function runValidationChecks(opts: { siteUrl?: string; key?: string }): {
 /**
  * Read sitemap and display checkmark with URL count.
  *
+ * Shows a lightweight ora spinner during the read to indicate progress on
+ * large sitemaps (10k+ URLs can take several seconds to fetch and parse).
+ *
  * @param {object} opts - CLI options for sitemap path.
  * @param {string} [opts.sitemap] - Custom sitemap path from --sitemap option.
  * @param {NextSitemapConfig} parsedConfig - Parsed sitemap config for default outDir.
@@ -329,7 +359,20 @@ function runValidationChecks(opts: { siteUrl?: string; key?: string }): {
 async function loadSitemapCheck(opts: { sitemap?: string }, parsedConfig: NextSitemapConfig): Promise<string[]> {
   const sitemapPath = opts.sitemap ?? resolveSitemapPath(parsedConfig.outDir);
 
-  const sitemapResult = await readSitemap(sitemapPath);
+  const loader = ora({ color: 'cyan', text: 'Loading sitemap…', discardStdin: false });
+  loader.start();
+
+  let sitemapResult;
+  try {
+    sitemapResult = await readSitemap(sitemapPath);
+  } catch (error) {
+    loader.stop();
+    checkMark(false, 'Sitemap', error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+
+  loader.stop();
+
   if (!sitemapResult.valid) {
     checkMark(false, 'Sitemap', sitemapResult.error);
     console.log(chalk.red(`\n  ${sitemapResult.error}`));
@@ -360,7 +403,7 @@ export async function main(): Promise<void> {
   console.log('');
 
   // 2. Run validation checks with checkmarks
-  const { parsedConfig } = runValidationChecks({ siteUrl: opts.siteUrl, key: opts.key });
+  const { parsedConfig } = await runValidationChecks({ siteUrl: opts.siteUrl, key: opts.key });
   const sitemapUrls = await loadSitemapCheck({ sitemap: opts.sitemap }, parsedConfig);
 
   // 2b. Show applied offset/limit range when provided
@@ -374,8 +417,20 @@ export async function main(): Promise<void> {
 
   console.log('');
 
-  // 3. Submit URLs with progress spinner
+  // 2c. Confirm before submitting (skip for dry-run)
+  if (!opts.dryRun) {
+    const ok = await confirm();
+    if (!ok) {
+      console.log(chalk.yellow('Aborted by user.'));
+      process.exit(0);
+    }
+  }
+
+  // 3. Submit URLs with progress spinner + live counter
   spinner = ora({ color: 'cyan', discardStdin: false });
+
+  let submittedSoFar = 0;
+  let failedSoFar = 0;
 
   const result = await run({
     siteUrl: opts.siteUrl,
@@ -385,9 +440,17 @@ export async function main(): Promise<void> {
     offset: opts.offset,
     limit: opts.limit,
     dryRun: opts.dryRun ?? false,
-    onProgress: ({ batch, totalBatches, urlCount }) => {
+    onProgress: ({ batch, totalBatches, urlCount, previousResult }) => {
+      if (previousResult) {
+        if (previousResult.success) {
+          submittedSoFar += previousResult.count;
+        } else {
+          failedSoFar += previousResult.count;
+        }
+      }
+
       if (spinner) {
-        spinner.text = `Submitting batch ${batch}/${totalBatches} (${urlCount} URLs)`;
+        spinner.text = `Submitting batch ${batch}/${totalBatches} (${urlCount} URLs)  ${chalk.green(`✔ ${submittedSoFar}`)}  ${chalk.red(`✖ ${failedSoFar}`)}`;
         if (!spinner.isSpinning) {
           spinner.start();
         }
@@ -396,6 +459,9 @@ export async function main(): Promise<void> {
   });
 
   if (spinner?.isSpinning) {
+    // Reflect the final batch's totals before stopping so the spinner
+    // text matches the upcoming summary.
+    spinner.text = `Submitting complete  ${chalk.green(`✔ ${result.urlsSubmitted}`)}  ${chalk.red(`✖ ${result.urlsFailed}`)}`;
     spinner.stop();
   }
   console.log(SEPARATOR);

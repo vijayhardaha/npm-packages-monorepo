@@ -25,12 +25,12 @@ export const DEFAULT_INDEXNOW_KEY = '91c80f732f4e4e5b80b4c02a7e8c9e9c';
 /** Conventional Next.js config filenames to detect a Next.js project. */
 export const NEXT_CONFIG_FILES = ['next.config.ts', 'next.config.mjs', 'next.config.cjs', 'next.config.js'];
 
-/** Conventional next-sitemap config filenames. */
+/** Conventional next-sitemap config filenames, ordered by priority (.js first, .ts last). */
 export const NEXT_SITEMAP_CONFIG_FILES = [
-  'next-sitemap.config.ts',
-  'next-sitemap.config.mjs',
-  'next-sitemap.config.cjs',
   'next-sitemap.config.js',
+  'next-sitemap.config.cjs',
+  'next-sitemap.config.mjs',
+  'next-sitemap.config.ts',
 ];
 
 /** Directories that indicate a Next.js build has been run. */
