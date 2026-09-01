@@ -8,17 +8,13 @@
  */
 
 import { builtinModules } from 'module';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 
 import { defineConfig } from 'vite';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
 export default defineConfig({
   // Shorthand for src/ imports
-  resolve: { alias: { '@': resolve(__dirname, 'src') } },
+  resolve: { alias: { '@': resolve('.', 'src') } },
 
   build: {
     outDir: 'dist',
@@ -29,7 +25,7 @@ export default defineConfig({
     ssr: true,
 
     // CLI entry point — produces dist/cli.js
-    lib: { entry: resolve(__dirname, 'src/bin/cli.ts'), name: 'annotate-returns', fileName: 'cli', formats: ['es'] },
+    lib: { entry: resolve('.', 'src/bin/cli.ts'), name: 'annotate-returns', fileName: 'cli', formats: ['es'] },
 
     rollupOptions: {
       external: [
