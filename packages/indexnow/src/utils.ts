@@ -21,6 +21,26 @@ import {
 import type { NextSitemapConfig, ValidationResult, SubmissionResult } from './types.ts';
 
 /**
+ * Fetch the site root with HEAD to verify the domain is reachable.
+ *
+ * @param {string} url - Absolute site URL with http:// or https:// scheme.
+ *
+ * @returns {ValidationResult} Valid if HEAD responds with status < 500; invalid otherwise.
+ */
+export async function validateSiteReachable(url: string): Promise<ValidationResult> {
+  try {
+    const response = await fetch(url, { method: 'HEAD' });
+    if (response.status >= 500) {
+      return { valid: false, error: `Site unreachable: ${url} responded with ${response.status}.` };
+    }
+    return { valid: true };
+  } catch (error) {
+    /* v8 ignore next 3 */
+    return { valid: false, error: `Cannot reach site: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+/**
  * Validate that a URL string is a valid site domain with http:// or https:// scheme.
  *
  * Accepts standard domains (example.com), subdomains, and localhost with ports.
