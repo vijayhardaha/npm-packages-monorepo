@@ -23,6 +23,7 @@ import {
   readSitemap,
   submitUrls,
   applyOffsetLimit,
+  validateSiteReachable,
 } from '../utils.ts';
 
 // ---------------------------------------------------------------------------
@@ -208,6 +209,14 @@ describe('validateNextSitemapConfig', () => {
     const result = validateNextSitemapConfig();
     expect(result.valid).toBe(false);
     expect(result.error).toContain('exists but is empty');
+  });
+
+  it('should prefer next-sitemap.config.js when both js and cjs exist', () => {
+    writeFixture('next-sitemap.config.cjs', 'module.exports = {}');
+    writeFixture('next-sitemap.config.js', 'module.exports = {}');
+    const result = validateNextSitemapConfig();
+    expect(result.valid).toBe(true);
+    expect(result.filePath).toBe(resolve(tmpDir, 'next-sitemap.config.js'));
   });
 
   it('should fail when no config file exists', () => {
@@ -539,6 +548,44 @@ describe('readSitemap', () => {
 
     expect(result.valid).toBe(true);
     expect(result.urls).toEqual(['https://example.com/']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// validateSiteReachable
+// ---------------------------------------------------------------------------
+
+describe('validateSiteReachable', () => {
+  it('should return valid when HEAD responds with 200', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
+    const result = await validateSiteReachable('https://example.com');
+    expect(result.valid).toBe(true);
+  });
+
+  it('should return valid when HEAD responds with 4xx', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 404 }));
+    const result = await validateSiteReachable('https://example.com');
+    expect(result.valid).toBe(true);
+  });
+
+  it('should return invalid when HEAD responds with 5xx', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
+    const result = await validateSiteReachable('https://example.com');
+    expect(result.valid).toBe(false);
+    expect(result.error).toContain('503');
+  });
+
+  it('should return invalid when fetch throws', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('dns failure'));
+    const result = await validateSiteReachable('https://example.com');
+    expect(result.valid).toBe(false);
+    expect(result.error).toContain('dns failure');
+  });
+
+  it('should send a HEAD request', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
+    await validateSiteReachable('https://example.com');
+    expect(spy).toHaveBeenCalledWith('https://example.com', { method: 'HEAD' });
   });
 });
 

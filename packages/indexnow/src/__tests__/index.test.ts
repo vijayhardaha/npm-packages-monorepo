@@ -146,8 +146,18 @@ describe('run() — full submission pipeline', () => {
     await run({ chunkSize: 1, onProgress });
 
     expect(onProgress).toHaveBeenCalledTimes(2);
-    expect(onProgress).toHaveBeenNthCalledWith(1, { batch: 1, totalBatches: 2, urlCount: 1 });
-    expect(onProgress).toHaveBeenNthCalledWith(2, { batch: 2, totalBatches: 2, urlCount: 1 });
+    expect(onProgress).toHaveBeenNthCalledWith(1, {
+      batch: 1,
+      totalBatches: 2,
+      urlCount: 1,
+      previousResult: undefined,
+    });
+    expect(onProgress).toHaveBeenNthCalledWith(2, {
+      batch: 2,
+      totalBatches: 2,
+      urlCount: 1,
+      previousResult: expect.objectContaining({ success: expect.any(Boolean) }),
+    });
   });
 
   it('should count failed chunks in the aggregate result', async () => {
