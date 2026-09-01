@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] — 2026-09-02
+
+### Added
+
+- **Interactive site URL prompt**: When the configured site URL fails syntactic validation or the new HEAD reachability test, the CLI prompts for a new URL. Accepts `https://…`, `http://…`, or a bare domain (auto-prepended with `https://`).
+- **Interactive API key prompt**: When the key falls back to the built-in default, the CLI prompts `Use default IndexNow key? (Y/n)`. Custom keys are accepted; both paths write and validate `public/<key>.txt`.
+- **Sitemap load spinner**: Lightweight ora spinner shown while reading and parsing the sitemap, useful for large sitemaps (10k+ URLs).
+- **Submission confirmation**: Y/n prompt before submitting URLs (default Y). Skipped for `--dry-run` and non-TTY stdin so piped/CI usage is never blocked.
+- **Live submission progress counter**: Spinner text now shows running totals (`✔ submitted` / `✖ failed`) updated as each batch completes, plus a final `Submitting complete` snapshot before the spinner stops.
+- **`validateSiteReachable` helper**: Sends `HEAD` to the resolved site URL; rejects `>=500` responses and network errors.
+
+### Changed
+
+- **`next-sitemap.config` priority**: `.js` is now checked first, then `.cjs`, `.mjs`, `.ts` (previously `.ts` won). All four extensions are still supported.
+- **`IndexnowProgress` callback signature**: Now also receives `previousResult: SubmissionResult | undefined` so callers can drive a live progress counter.
+- **`vite.config.ts`**: Replaced `__dirname` with cwd-based `resolve('.', …)` for alias and lib entry; removed unused `node:url` import and `__filename`/`__dirname` setup.
+
 ## [1.1.0] — 2026-08-11
 
 ### Added

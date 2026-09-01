@@ -91,13 +91,15 @@ All 10 urls submitted to IndexNow successfully! 🥳
 
 1. **Validates** your Next.js project (`next.config.*` must exist)
 2. **Checks** the `.next` build directory exists and is not empty
-3. **Reads** `next-sitemap.config.*` to extract `siteUrl` and `outDir`
+3. **Reads** `next-sitemap.config.*` to extract `siteUrl` and `outDir` (`.js` wins over `.cjs`)
 4. **Resolves** the API key from CLI option, `INDEXNOW_KEY` env variable, or a built-in default key
-5. **Creates** the IndexNow verification file at `public/<key>.txt`
-6. **Parses** all `<loc>` URLs from the sitemap XML
-7. **Applies** the `-o, --offset` / `-l, --limit` range to the parsed URLs
-8. **Submits** URLs in batches (default 100) to the IndexNow API
-9. **Reports** results with per-chunk success/failure details
+5. **Prompts** for the site URL when the configured one is unreachable, and for the API key when falling back to default
+6. **Creates** the IndexNow verification file at `public/<key>.txt`
+7. **Parses** all `<loc>` URLs from the sitemap XML
+8. **Applies** the `-o, --offset` / `-l, --limit` range to the parsed URLs
+9. **Confirms** before submitting (skipped on `--dry-run` and non-TTY stdin)
+10. **Submits** URLs in batches (default 100) to the IndexNow API with a live progress counter
+11. **Reports** results with per-chunk success/failure details
 
 ### Environment Variables
 
