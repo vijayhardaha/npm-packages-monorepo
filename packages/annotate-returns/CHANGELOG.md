@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] — 2026-09-01
+
+### Added
+
+- **Interactive Y/n confirmation before modifying files**: After the tsconfig check, the CLI now prompts `? Continue? (Y/n)` and defaults to `Y` on empty input. Pressing anything other than `Y`/`y`/`yes` (case-insensitive) prints `Aborted by user.` and exits with code `0`. Non-TTY stdin (piped/CI) auto-confirms so scripts are never blocked.
+
+### Changed
+
+- **Skipped confirmation for non-modifying modes**: `--dry-run`, `--json`, and `--check` no longer show the prompt since they do not write to disk.
+
 ## [1.1.4] — 2026-08-11
 
 ### Fixed
