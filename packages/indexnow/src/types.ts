@@ -1,9 +1,16 @@
 /**
- * Callback invoked before each batch submission.
+ * Callback invoked before each batch submission with the previous batch's
+ * result (or `undefined` for the first batch) so callers can show a live
+ * progress counter that updates as each batch completes.
  *
- * @param {{ batch: number; totalBatches: number; urlCount: number }} info - Progress info.
+ * @param {{ batch: number; totalBatches: number; urlCount: number; previousResult: SubmissionResult | undefined }} info - Progress info.
  */
-export type IndexnowProgress = (info: { batch: number; totalBatches: number; urlCount: number }) => void;
+export type IndexnowProgress = (info: {
+  batch: number;
+  totalBatches: number;
+  urlCount: number;
+  previousResult: SubmissionResult | undefined;
+}) => void;
 
 /**
  * Configuration options and result types for the IndexNow CLI tool.

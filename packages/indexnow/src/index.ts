@@ -177,7 +177,12 @@ async function submitAllUrls(
     const batchNum = Math.floor(i / chunkSize) + 1;
     const chunk = urls.slice(i, i + chunkSize);
 
-    onProgress?.({ batch: batchNum, totalBatches: totalChunks, urlCount: chunk.length });
+    onProgress?.({
+      batch: batchNum,
+      totalBatches: totalChunks,
+      urlCount: chunk.length,
+      previousResult: chunks.length > 0 ? chunks[chunks.length - 1] : undefined,
+    });
 
     const result = await submitUrls(siteHost, key, keyLocation, chunk);
     chunks.push(result);
