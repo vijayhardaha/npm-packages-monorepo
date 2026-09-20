@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] — 2026-09-20
+
+### Fixed
+
+- **`readSitemapConfig` env-fallback parsing**: `siteUrl` set via a variable defined as `process.env.NEXT_PUBLIC_SITE_URL || 'https://…'` (instead of a plain string literal) no longer fails with `Could not parse "siteUrl"`. The parser now resolves `process.env.X || 'fallback'` / `?? 'fallback'` (preferring the live env value when set), bare `process.env.X`, and `const`/`let`/`var` declarations.
+- **`outDir` ternary resolution**: `outDir` values using a `process.env.NODE_ENV === 'production' ? … : …` ternary now resolve to the branch matching the current `NODE_ENV` instead of always picking the first literal.
+
 ## [1.2.0] — 2026-09-02
 
 ### Added

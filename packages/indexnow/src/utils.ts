@@ -147,6 +147,57 @@ export function validateNextSitemapConfig(): ValidationResult & { filePath?: str
 }
 
 /**
+ * Resolve a config value expression to a string literal.
+ *
+ * Handles plain literals ('https://...'), `process.env.NAME || 'fallback'`
+ * / `?? 'fallback'` (prefers the live env value when set, otherwise the
+ * fallback), bare `process.env.NAME`, and ternaries keyed on
+ * `process.env.NODE_ENV === 'production'` (picks the branch matching the
+ * current NODE_ENV).
+ *
+ * @param {string} expr - Raw right-hand-side expression text.
+ *
+ * @returns {string | undefined} The resolved string, or undefined when it cannot be determined.
+ */
+function resolveConfigExpression(expr: string): string | undefined {
+  const trimmed = expr.trim().replace(/,$/, '').trim();
+
+  const literalOnly = trimmed.match(/^['"`]([^'"`]+)['"`]$/);
+  if (literalOnly?.[1]) {
+    return literalOnly[1];
+  }
+
+  const envFallback = trimmed.match(/process\.env\.(\w+)\s*(?:\|\||\?\?)\s*['"`]([^'"`]+)['"`]/);
+  if (envFallback) {
+    const envValue = process.env[envFallback[1]!]?.trim();
+    if (envValue) {
+      return envValue;
+    }
+    return envFallback[2];
+  }
+
+  const envOnly = trimmed.match(/^process\.env\.(\w+)$/);
+  if (envOnly) {
+    return process.env[envOnly[1]!] || undefined;
+  }
+
+  const ternary = trimmed.match(/\?\s*['"`]([^'"`]+)['"`]\s*:\s*['"`]([^'"`]+)['"`]/);
+  if (ternary) {
+    if (/process\.env\.NODE_ENV/.test(trimmed)) {
+      return process.env.NODE_ENV === 'production' ? ternary[1] : ternary[2];
+    }
+    return ternary[2];
+  }
+
+  const firstLiteral = trimmed.match(/['"`]([^'"`]+)['"`]/);
+  if (firstLiteral?.[1] && !/^\w+$/.test(trimmed)) {
+    return firstLiteral[1];
+  }
+
+  return undefined;
+}
+
+/**
  * Read the next-sitemap config file and extract the `siteUrl` and optional `outDir`.
  *
  * Parses the file to extract `siteUrl` from the config object, handling both
@@ -162,26 +213,36 @@ export function readSitemapConfig(configPath: string): NextSitemapConfig | null 
   try {
     const content = readFileSync(configPath, 'utf-8');
 
-    // Build a map of const variable names to their string literal values
+    // Build a map of variable names to their resolved string values,
+    // supporting plain literals and `process.env.X || 'fallback'` patterns.
     const constMap = new Map<string, string>();
-    for (const match of content.matchAll(/const\s+(\w+)\s*=\s*['"]([^'"]+)['"]/g)) {
-      constMap.set(match[1]!, match[2]!);
+    for (const match of content.matchAll(/(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*([^;]+);/g)) {
+      const resolved = resolveConfigExpression(match[2]!);
+      if (resolved) {
+        constMap.set(match[1]!, resolved);
+      }
     }
 
-    // Try inline string literal first, then variable reference lookup
-    const siteUrlMatch = content.match(/siteUrl:\s*['"]([^'"]+)['"]/);
-    const siteUrlVarMatch = content.match(/siteUrl:\s*(\w+)/);
-
-    const siteUrl = siteUrlMatch?.[1] ?? (siteUrlVarMatch?.[1] ? constMap.get(siteUrlVarMatch[1]) : undefined);
+    // Capture the full siteUrl expression (literal, variable, or env fallback),
+    // then resolve it directly or via the variable map.
+    const siteUrlExpr = content.match(/siteUrl\s*:\s*([^,\n}]+)/)?.[1]?.trim();
+    let siteUrl = siteUrlExpr ? resolveConfigExpression(siteUrlExpr) : undefined;
+    if (!siteUrl && siteUrlExpr && /^[_$a-zA-Z][\w$]*$/.test(siteUrlExpr.replace(/,$/, ''))) {
+      siteUrl = constMap.get(siteUrlExpr.replace(/,$/, ''));
+    }
 
     if (!siteUrl) {
       return null;
     }
 
-    // Extract optional outDir value (inline string literal or variable)
-    const outDirMatch = content.match(/outDir:\s*['"]([^'"]+)['"]/);
-    const outDirVarMatch = content.match(/outDir:\s*(\w+)/);
-    const outDir = outDirMatch?.[1] ?? (outDirVarMatch?.[1] ? constMap.get(outDirVarMatch[1]) : undefined);
+    // Extract optional outDir value the same way (literal, variable, or ternary).
+    const outDirExpr = content.match(/outDir\s*:\s*([^,\n}]+)/)?.[1]?.trim();
+    const outDir = outDirExpr
+      ? (resolveConfigExpression(outDirExpr)
+        ?? (/^[_$a-zA-Z][\w$]*$/.test(outDirExpr.replace(/,$/, ''))
+          ? constMap.get(outDirExpr.replace(/,$/, ''))
+          : undefined))
+      : undefined;
 
     return { siteUrl, outDir };
   } catch {
