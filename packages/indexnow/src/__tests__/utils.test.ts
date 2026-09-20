@@ -300,6 +300,196 @@ describe('readSitemapConfig', () => {
     const result = readSitemapConfig(join(tmpDir, 'nonexistent.ts'));
     expect(result).toBeNull();
   });
+
+  it('should resolve siteUrl from env fallback when env is set', () => {
+    const original = process.env.TEST_SITE_URL;
+    process.env.TEST_SITE_URL = 'https://live-env.com';
+    try {
+      const configPath = writeFixture(
+        'next-sitemap.config.ts',
+        [
+          'const config = {',
+          "  siteUrl: process.env.TEST_SITE_URL || 'https://fallback.com',",
+          '};',
+          'export default config;',
+        ].join('\n')
+      );
+      const result = readSitemapConfig(configPath);
+      expect(result).toEqual({ siteUrl: 'https://live-env.com' });
+    } finally {
+      if (original === undefined) {
+        delete process.env.TEST_SITE_URL;
+      } else {
+        process.env.TEST_SITE_URL = original;
+      }
+    }
+  });
+
+  it('should resolve siteUrl from fallback literal when env is not set', () => {
+    const original = process.env.TEST_SITE_URL_UNSET;
+    delete process.env.TEST_SITE_URL_UNSET;
+    try {
+      const configPath = writeFixture(
+        'next-sitemap.config.ts',
+        [
+          'const config = {',
+          "  siteUrl: process.env.TEST_SITE_URL_UNSET || 'https://fallback.com',",
+          '};',
+          'export default config;',
+        ].join('\n')
+      );
+      const result = readSitemapConfig(configPath);
+      expect(result).toEqual({ siteUrl: 'https://fallback.com' });
+    } finally {
+      if (original === undefined) {
+        delete process.env.TEST_SITE_URL_UNSET;
+      } else {
+        process.env.TEST_SITE_URL_UNSET = original;
+      }
+    }
+  });
+
+  it('should resolve siteUrl from nullish coalescing fallback', () => {
+    const original = process.env.TEST_SITE_URL_NULLISH;
+    delete process.env.TEST_SITE_URL_NULLISH;
+    try {
+      const configPath = writeFixture(
+        'next-sitemap.config.ts',
+        [
+          'const config = {',
+          "  siteUrl: process.env.TEST_SITE_URL_NULLISH ?? 'https://nullish-fallback.com',",
+          '};',
+          'export default config;',
+        ].join('\n')
+      );
+      const result = readSitemapConfig(configPath);
+      expect(result).toEqual({ siteUrl: 'https://nullish-fallback.com' });
+    } finally {
+      if (original === undefined) {
+        delete process.env.TEST_SITE_URL_NULLISH;
+      } else {
+        process.env.TEST_SITE_URL_NULLISH = original;
+      }
+    }
+  });
+
+  it('should resolve siteUrl from bare process.env reference', () => {
+    const original = process.env.TEST_BARE_URL;
+    process.env.TEST_BARE_URL = 'https://bare-env.com';
+    try {
+      const configPath = writeFixture(
+        'next-sitemap.config.ts',
+        ['const config = {', '  siteUrl: process.env.TEST_BARE_URL,', '};', 'export default config;'].join('\n')
+      );
+      const result = readSitemapConfig(configPath);
+      expect(result).toEqual({ siteUrl: 'https://bare-env.com' });
+    } finally {
+      if (original === undefined) {
+        delete process.env.TEST_BARE_URL;
+      } else {
+        process.env.TEST_BARE_URL = original;
+      }
+    }
+  });
+
+  it('should resolve outDir from NODE_ENV ternary in production', () => {
+    const original = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const configPath = writeFixture(
+        'next-sitemap.config.ts',
+        [
+          'const config = {',
+          "  siteUrl: 'https://example.com',",
+          "  outDir: process.env.NODE_ENV === 'production' ? './prod-public' : './dev-public',",
+          '};',
+          'export default config;',
+        ].join('\n')
+      );
+      const result = readSitemapConfig(configPath);
+      expect(result).toEqual({ siteUrl: 'https://example.com', outDir: './prod-public' });
+    } finally {
+      if (original === undefined) {
+        delete process.env.NODE_ENV;
+      } else {
+        process.env.NODE_ENV = original;
+      }
+    }
+  });
+
+  it('should resolve outDir from NODE_ENV ternary in development', () => {
+    const original = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'development';
+    try {
+      const configPath = writeFixture(
+        'next-sitemap.config.ts',
+        [
+          'const config = {',
+          "  siteUrl: 'https://example.com',",
+          "  outDir: process.env.NODE_ENV === 'production' ? './prod-public' : './dev-public',",
+          '};',
+          'export default config;',
+        ].join('\n')
+      );
+      const result = readSitemapConfig(configPath);
+      expect(result).toEqual({ siteUrl: 'https://example.com', outDir: './dev-public' });
+    } finally {
+      if (original === undefined) {
+        delete process.env.NODE_ENV;
+      } else {
+        process.env.NODE_ENV = original;
+      }
+    }
+  });
+
+  it('should resolve outDir from non-NODE_ENV ternary', () => {
+    const configPath = writeFixture(
+      'next-sitemap.config.ts',
+      [
+        'const config = {',
+        "  siteUrl: 'https://example.com',",
+        "  outDir: isProd ? './prod-public' : './dev-public',",
+        '};',
+        'export default config;',
+      ].join('\n')
+    );
+    const result = readSitemapConfig(configPath);
+    expect(result).toEqual({ siteUrl: 'https://example.com', outDir: './dev-public' });
+  });
+
+  it('should return undefined for bare process.env when env is not set', () => {
+    const original = process.env.TEST_BARE_UNSET;
+    delete process.env.TEST_BARE_UNSET;
+    try {
+      const configPath = writeFixture(
+        'next-sitemap.config.ts',
+        ['const config = {', '  siteUrl: process.env.TEST_BARE_UNSET,', '};', 'export default config;'].join('\n')
+      );
+      const result = readSitemapConfig(configPath);
+      expect(result).toBeNull();
+    } finally {
+      if (original === undefined) {
+        delete process.env.TEST_BARE_UNSET;
+      } else {
+        process.env.TEST_BARE_UNSET = original;
+      }
+    }
+  });
+
+  it('should return undefined for outDir when expression is not resolvable', () => {
+    const configPath = writeFixture(
+      'next-sitemap.config.ts',
+      [
+        'const config = {',
+        "  siteUrl: 'https://example.com',",
+        '  outDir: getOutDir(),',
+        '};',
+        'export default config;',
+      ].join('\n')
+    );
+    const result = readSitemapConfig(configPath);
+    expect(result).toEqual({ siteUrl: 'https://example.com', outDir: undefined });
+  });
 });
 
 // ---------------------------------------------------------------------------
