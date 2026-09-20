@@ -11,7 +11,7 @@ cd packages/indexnow
 bun install
 bun run build     # builds dist/cli.js
 bun run test      # runs vitest (57 tests)
-bun run tsc       # type-check
+bun run typecheck # type-check
 ```
 
 ## Project Structure
@@ -131,7 +131,7 @@ Before submitting, the tool validates:
 | `bun run build`         | Build CLI with vite      |
 | `bun run test`          | Run vitest               |
 | `bun run test:coverage` | Run vitest with coverage |
-| `bun run tsc`           | Type-check with --noEmit |
+| `bun run typecheck`     | Type-check with --noEmit |
 | `bun run lint`          | ESLint check             |
 | `bun run lint:fix`      | ESLint auto-fix          |
 | `bun run format`        | Prettier format          |

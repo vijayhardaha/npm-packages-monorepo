@@ -11,7 +11,7 @@ cd packages/annotate-returns
 bun install
 bun run build     # builds dist/cli.js
 bun run test      # runs vitest (42 tests)
-bun run tsc       # type-check
+bun run typecheck # type-check
 ```
 
 ## Project Structure
@@ -115,7 +115,7 @@ All files already have return type annotations.     ← footer message
 | `bun run build`         | Build CLI with vite      |
 | `bun run test`          | Run vitest               |
 | `bun run test:coverage` | Run vitest with coverage |
-| `bun run tsc`           | Type-check with --noEmit |
+| `bun run typecheck`     | Type-check with --noEmit |
 | `bun run lint`          | ESLint check             |
 | `bun run lint:fix`      | ESLint auto-fix          |
 | `bun run format`        | Prettier format          |
@@ -135,7 +135,7 @@ Health score: **86 (A)** — no large functions or high complexity issues above 
 ```bash
 bun run build
 bun run test
-bun run tsc
+bun run typecheck
 bun run lint
 bun run format:check
 # bump version in package.json

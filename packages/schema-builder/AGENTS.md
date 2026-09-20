@@ -13,7 +13,7 @@ cd packages/schema-builder
 bun install
 bun run build     # builds dist/
 bun run test      # runs vitest
-bun run tsc       # type-check
+bun run typecheck # type-check
 ```
 
 ## Project Structure

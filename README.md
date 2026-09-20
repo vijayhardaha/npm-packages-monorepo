@@ -101,7 +101,7 @@ bun run test
 bun run test:coverage
 
 # Type-check all packages
-bun run tsc
+bun run typecheck
 
 # Lint all packages
 bun run lint
@@ -150,7 +150,7 @@ npm-packages-monorepo/
 | `bun run build`         | Build all packages with Vite     |
 | `bun run test`          | Run all package tests via Vitest |
 | `bun run test:coverage` | Run all tests with coverage      |
-| `bun run tsc`           | Type-check all packages          |
+| `bun run typecheck`     | Type-check all packages          |
 | `bun run lint`          | ESLint check all packages        |
 | `bun run lint:fix`      | ESLint auto-fix all packages     |
 | `bun run format`        | Prettier format all files        |

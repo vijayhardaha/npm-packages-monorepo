@@ -9,7 +9,7 @@
   "npm": { "publish": true, "publishArgs": ["--access=public"], "publishPath": "." },
   "github": { "releaseName": "schema-builder v${version}" },
   "hooks": {
-    "before:init": ["bun run tsc", "bun run lint", "bun run test", "bun run build"],
+    "before:init": ["bun run typecheck", "bun run lint", "bun run test", "bun run build"],
     "before:release": "echo 'Publishing schema-builder v${version}...'",
     "after:release": "echo 'Released schema-builder v${version} successfully! 🎉'",
     "after:git:release": "echo 'Git tag schema-builder@${version} pushed!'"
