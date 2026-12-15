@@ -1,6 +1,6 @@
 {
   "name": "@vijayhardaha/schema-builder",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Reusable Schema.org structured data utilities, types, and React components",
   "scripts": {
     "dev": "vite",
