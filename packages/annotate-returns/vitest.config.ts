@@ -20,6 +20,11 @@ export default defineConfig({
     // Node environment (no browser/DOM needed for CLI utils)
     environment: 'node',
 
+    // Reuse one worker context across test files instead of re-evaluating the
+    // shared module graph per file. Safe here because these tests are pure
+    // file-system and formatting checks with no module-level state.
+    isolate: false,
+
     // Generous per-test budget: coverage instrumentation slows cold imports
     // of heavy config graphs past the 5s default under load spikes
     testTimeout: 20000,
