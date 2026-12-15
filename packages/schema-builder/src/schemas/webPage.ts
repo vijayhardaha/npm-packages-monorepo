@@ -43,9 +43,6 @@ function buildWebPageSchema(options: WebPageOptions, overrides?: Partial<WebPage
     author: { '@id': personId },
     copyrightHolder: { '@id': personId },
 
-    copyrightYear: new Date().getFullYear(),
-    dateModified: new Date().toISOString(),
-
     image: { '@type': 'ImageObject', url: `${canonicalUrl}/preview.png`, width: '1200', height: '630' },
   };
 
@@ -62,6 +59,9 @@ function buildWebPageSchema(options: WebPageOptions, overrides?: Partial<WebPage
 
 /**
  * Builds a Schema.org WebPage structured data entity for a specific page.
+ *
+ * Date fields (`copyrightYear`, `dateModified`) are opt-in — pass them through
+ * `overrides` so prerendered output stays deterministic.
  *
  * @param {WebPageOptions} options - Page metadata including URL, name, and type.
  * @param {Partial<WebPage>} [overrides] - Optional property overrides to merge into the schema.

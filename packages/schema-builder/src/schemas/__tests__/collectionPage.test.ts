@@ -51,4 +51,15 @@ describe('collectionPageSchema', () => {
     // expect: language is set to en
     expect((result as unknown as Record<string, unknown>).inLanguage).toBe('en');
   });
+
+  // it: should not read the clock for date fields
+  it('should omit date fields when not provided', () => {
+    const result = collectionPageSchema({ rootUrl: 'https://example.com', path: 'collections' }) as unknown as Record<
+      string,
+      unknown
+    >;
+    // expect: no unstable clock reads are baked into the schema
+    expect(result.copyrightYear).toBeUndefined();
+    expect(result.dateModified).toBeUndefined();
+  });
 });

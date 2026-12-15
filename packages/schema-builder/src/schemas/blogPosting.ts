@@ -10,6 +10,10 @@ export type BlogPostingOptions = { rootUrl: string; path: string };
 /**
  * Builds a Schema.org BlogPosting structured data entity for a blog post or article.
  *
+ * Date fields (`datePublished`, `dateModified`) are opt-in — pass them through
+ * `overrides` (ideally from your content dates) so prerendered output stays
+ * deterministic.
+ *
  * @param {BlogPostingOptions} options - Post metadata including root URL, path, and optional author.
  * @param {Partial<BlogPosting>} [overrides] - Optional property overrides to merge into the schema.
  *
@@ -38,8 +42,6 @@ export function blogPostingSchema(
     publisher: { '@id': orgId },
     mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
 
-    datePublished: new Date().toISOString(),
-    dateModified: new Date().toISOString(),
     image: '', // Featured Image URL
   };
 

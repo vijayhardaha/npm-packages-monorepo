@@ -8,6 +8,11 @@ export type OrganizationOptions = { rootUrl: string };
 /**
  * Builds a Schema.org Organization structured data entity linked to the site creator.
  *
+ * Date fields (such as `foundingDate`) are opt-in: pass them through `overrides`
+ * so prerendered output stays deterministic. Reading the clock here would make
+ * the entity unstable and break frameworks that forbid `new Date()` during
+ * prerendering.
+ *
  * @param {OrganizationOptions} options - The root URL for generating organization identifiers.
  * @param {Partial<Organization>} [overrides] - Optional property overrides to merge into the schema.
  *
@@ -29,7 +34,6 @@ export function organizationSchema(
     url: rootUrl,
     logo: { '@type': 'ImageObject', url: `${rootUrl}/logo.png`, width: '512', height: '512' },
     founder: { '@id': personId },
-    foundingDate: new Date().getFullYear().toString(),
   };
 
   return mergeWithType(schema, overrides);

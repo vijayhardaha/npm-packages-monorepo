@@ -59,4 +59,26 @@ describe('blogPostingSchema', () => {
     // expect: language is set to en
     expect((result as unknown as Record<string, unknown>).inLanguage).toBe('en');
   });
+
+  // it: should not read the clock for date fields
+  it('should omit date fields when not provided', () => {
+    const result = blogPostingSchema({ rootUrl: 'https://example.com', path: 'blog/my-post' }) as unknown as Record<
+      string,
+      unknown
+    >;
+    // expect: no unstable clock reads are baked into the schema
+    expect(result.datePublished).toBeUndefined();
+    expect(result.dateModified).toBeUndefined();
+  });
+
+  // it: should accept caller-provided dates
+  it('should apply date overrides', () => {
+    const result = blogPostingSchema(
+      { rootUrl: 'https://example.com', path: 'blog/my-post' },
+      { datePublished: '2024-01-01T00:00:00.000Z', dateModified: '2024-02-01T00:00:00.000Z' }
+    ) as unknown as Record<string, unknown>;
+    // expect: dates come from the caller, not the clock
+    expect(result.datePublished).toBe('2024-01-01T00:00:00.000Z');
+    expect(result.dateModified).toBe('2024-02-01T00:00:00.000Z');
+  });
 });

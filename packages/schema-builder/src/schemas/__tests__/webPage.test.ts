@@ -43,6 +43,28 @@ describe('webPageSchema', () => {
     // expect: override is applied
     expect((result as unknown as Record<string, unknown>).name).toBe('Custom Page');
   });
+
+  // it: should not read the clock for date fields
+  it('should omit date fields when not provided', () => {
+    const result = webPageSchema({ rootUrl: 'https://example.com', path: 'about' }) as unknown as Record<
+      string,
+      unknown
+    >;
+    // expect: no unstable clock reads are baked into the schema
+    expect(result.copyrightYear).toBeUndefined();
+    expect(result.dateModified).toBeUndefined();
+  });
+
+  // it: should accept caller-provided dates
+  it('should apply date overrides', () => {
+    const result = webPageSchema(
+      { rootUrl: 'https://example.com', path: 'about' },
+      { copyrightYear: 2024, dateModified: '2024-01-01T00:00:00.000Z' }
+    ) as unknown as Record<string, unknown>;
+    // expect: dates come from the caller, not the clock
+    expect(result.copyrightYear).toBe(2024);
+    expect(result.dateModified).toBe('2024-01-01T00:00:00.000Z');
+  });
 });
 
 // describe: Tests for aboutPageSchema

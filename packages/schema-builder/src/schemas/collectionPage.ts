@@ -10,6 +10,9 @@ export type CollectionPageOptions = { rootUrl: string; path: string };
 /**
  * Builds a Schema.org CollectionPage structured data entity for a collection or listing page.
  *
+ * Date fields (`copyrightYear`, `dateModified`) are opt-in — pass them through
+ * `overrides` so prerendered output stays deterministic.
+ *
  * @param {CollectionPageOptions} options - Page metadata including root URL and path.
  * @param {Partial<CollectionPage>} [overrides] - Optional property overrides to merge into the schema.
  *
@@ -39,9 +42,6 @@ export function collectionPageSchema(
     publisher: { '@id': orgId },
     author: { '@id': personID },
     copyrightHolder: { '@id': personID },
-
-    copyrightYear: new Date().getFullYear(),
-    dateModified: new Date().toISOString(),
   };
 
   return mergeWithType(schema, overrides);
