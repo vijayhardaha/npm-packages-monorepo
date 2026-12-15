@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-15
+
+### Changed
+
+- **Date fields are now opt-in**: `organizationSchema`, `webPageSchema` (including `aboutPageSchema` and `contactPageSchema`), `collectionPageSchema`, and `blogPostingSchema` no longer read the clock. `foundingDate`, `copyrightYear`, `dateModified`, and `datePublished` are emitted only when supplied through the `overrides` parameter. Previously every builder called `new Date()` while assembling its default entity, so the generated JSON-LD changed on every render.
+
+### Fixed
+
+- **Prerender failures under Cache Components**: Rendering these builders during prerendering threw `Route "..." encountered the unstable value new Date() while prerendering` (Next.js `blocking-prerender-current-time`). Overrides could not prevent the error because the clock was read eagerly while building the defaults. Schema output is now deterministic and safe to prerender or cache.
+
+### Docs
+
+- Documented the opt-in date behavior on `organizationSchema`, noting that date fields must be passed through `overrides` to keep prerendered output stable.
+
+### Tests
+
+- Added coverage asserting that date fields are omitted by default and honored when passed via `overrides` for `organizationSchema`, `webPageSchema`, `collectionPageSchema`, and `blogPostingSchema`.
+
+### Migration
+
+Pass the dates you want to keep in the generated JSON-LD:
+
+```ts
+organizationSchema({ rootUrl }, { foundingDate: "2024" });
+
+webPageSchema({ rootUrl, path }, { copyrightYear: 2026, dateModified: "2026-12-15T00:00:00.000Z" });
+
+blogPostingSchema({ rootUrl, path }, { datePublished: post.created_at, dateModified: post.updated_at });
+```
+
 ## [1.3.0] - 2026-08-18
 
 ### Added
