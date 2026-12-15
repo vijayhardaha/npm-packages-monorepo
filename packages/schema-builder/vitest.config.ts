@@ -26,6 +26,10 @@ export default defineConfig({
     globals: true,
     // Simulate browser DOM APIs via jsdom
     environment: 'jsdom',
+    // Reuse one jsdom environment per worker instead of rebuilding it for every
+    // test file. Safe here because these tests are pure builders with no shared
+    // window or module state.
+    isolate: false,
     // Run shared setup before each test file
     setupFiles: ['./vitest.setup.ts'],
     // Match test files by convention
