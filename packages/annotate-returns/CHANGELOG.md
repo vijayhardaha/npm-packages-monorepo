@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.6] — 2027-01-01
+
+### Fixed
+
+- **Inline object return types keep their closing brace**: `@returns` type extraction now scans the type block with balanced braces, so signatures such as `useJobDetail(id: number): { detail: JobDetail | null; missing: boolean }` keep the closing `}` before the function body instead of emitting malformed TypeScript.
+- **Multi-line JSDoc object types no longer leak asterisks**: continuation-line `*` prefixes are stripped and the type is reflowed onto a single line before annotation.
+- **`JSX` type imports are added when annotating `JSX.Element`**: when an emitted annotation references `JSX.` and the namespace does not resolve, the tool adds `import type { JSX } from 'react'`, merging it into an existing React type import and inserting it after any `'use client'` directive.
+
 ## [1.1.5] — 2026-09-01
 
 ### Added
