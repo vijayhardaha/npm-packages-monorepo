@@ -610,6 +610,41 @@ describe('annotate() — inline object return types', () => {
     expect(auditDiagnostics(file)).toEqual([]);
   });
 
+  it('should extract a multi-line object type without leaking JSDoc asterisks', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    const file = writeFixture(
+      'download-multiline.ts',
+      [
+        '/**',
+        ' * Download state hook.',
+        ' *',
+        ' * @returns {{',
+        ' *   busy: boolean;',
+        ' *   pct: number;',
+        ' *   error: string | null;',
+        ' *   start: () => Promise<void>;',
+        ' * }}',
+        ' */',
+        'export function useModelDownload() {',
+        '  return { busy: false, pct: 0, error: null, start: async () => {} };',
+        '}',
+      ].join('\n')
+    );
+
+    const result = await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [file] });
+
+    expect(result.filesUpdated).toBe(1);
+    expect(result.files[0].annotations[0].returnType).toBe(
+      '{ busy: boolean; pct: number; error: string | null; start: () => Promise<void>; }'
+    );
+
+    const modified = readFileSync(file, 'utf-8');
+    expect(modified).toContain(
+      'useModelDownload(): { busy: boolean; pct: number; error: string | null; start: () => Promise<void>; } {'
+    );
+    expect(auditDiagnostics(file)).toEqual([]);
+  });
+
   it('should skip an empty type block and an unbalanced one', async () => {
     writeFixture('tsconfig.json', TSCONFIG);
     writeFixture(

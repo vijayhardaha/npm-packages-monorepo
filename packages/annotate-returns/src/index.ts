@@ -365,6 +365,24 @@ function emptyResult(startTime: number): AnnotateResult {
 }
 
 /**
+ * Reflow a JSDoc type block written across lines into a single line.
+ *
+ * Strips the leading `*` of each JSDoc continuation line so multi-line object
+ * types extract as plain TypeScript.
+ *
+ * @param {string} typeBlock - Raw text between the tag's outer braces.
+ *
+ * @returns {string} The type text on one line.
+ */
+function normalizeJsDocType(typeBlock: string): string {
+  return typeBlock
+    .split('\n')
+    .map((line) => line.replace(/^\s*\*\s?/, '').trim())
+    .filter((line) => line.length > 0)
+    .join(' ');
+}
+
+/**
  * Extract the type declared inside a JSDoc tag's braces.
  *
  * Balances nested braces so inline object type literals keep their closing
@@ -393,7 +411,7 @@ function extractJsDocType(tagText: string): string | null {
     depth--;
     if (depth > 0) continue;
 
-    const type = tagText.slice(start + 1, index).trim();
+    const type = normalizeJsDocType(tagText.slice(start + 1, index));
     return type.length > 0 ? type : null;
   }
 
