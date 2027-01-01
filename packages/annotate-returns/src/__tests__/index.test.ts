@@ -12,6 +12,7 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, mkdirSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { Project } from 'ts-morph';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { annotate } from '../index.ts';
@@ -97,6 +98,24 @@ function writeFixture(name: string, content: string): string {
   const path = join(tmpDir, name);
   writeFileSync(path, content, 'utf-8');
   return path;
+}
+
+/**
+ * Type-check a fixture file in a fresh ts-morph project and collect its
+ * diagnostic messages.
+ *
+ * @param {string} filePath - Absolute path to the file to type-check.
+ *
+ * @returns {string[]} Diagnostic messages, empty when the file type-checks cleanly.
+ */
+function auditDiagnostics(filePath: string): string[] {
+  const project = new Project({ tsConfigFilePath: join(tmpDir, 'tsconfig.json'), skipAddingFilesFromTsConfig: true });
+  project.addSourceFileAtPath(filePath);
+
+  return project
+    .getSourceFiles()
+    .flatMap((sourceFile) => sourceFile.getPreEmitDiagnostics())
+    .map((diagnostic) => diagnostic.getMessageText().toString());
 }
 
 // ---------------------------------------------------------------------------
@@ -526,5 +545,246 @@ describe('annotate() — complex types', () => {
     expect(result.files[0].annotations[0].returnType).toBe('Record<string, number>');
     const modified = readFileSync(join(tmpDir, 'data.ts'), 'utf-8');
     expect(modified).toContain('getData(): Record<string, number>');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Inline object return types (brace-balanced JSDoc extraction)
+// ---------------------------------------------------------------------------
+
+describe('annotate() — inline object return types', () => {
+  it('should keep the closing brace of an inline object return type', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    const file = writeFixture(
+      'job.ts',
+      [
+        'interface Job {',
+        '  id: number;',
+        '}',
+        '/**',
+        ' * Job detail hook.',
+        ' * @returns {{ detail: Job | null; missing: boolean }}',
+        ' */',
+        'export function useJobDetail() {',
+        '  return { detail: null, missing: false };',
+        '}',
+      ].join('\n')
+    );
+
+    const result = await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [file] });
+
+    expect(result.filesUpdated).toBe(1);
+    expect(result.files[0].annotations[0].returnType).toBe('{ detail: Job | null; missing: boolean }');
+
+    const modified = readFileSync(file, 'utf-8');
+    expect(modified).toContain('useJobDetail(): { detail: Job | null; missing: boolean } {');
+    expect(auditDiagnostics(file)).toEqual([]);
+  });
+
+  it('should keep the closing brace when an inline object type has a callback field', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    const file = writeFixture(
+      'download.ts',
+      [
+        '/**',
+        ' * Download state hook.',
+        ' * @returns {{ busy: boolean; pct: number; error: string | null; start: () => Promise<void> }}',
+        ' */',
+        'export function useModelDownload() {',
+        '  return { busy: false, pct: 0, error: null, start: async () => {} };',
+        '}',
+      ].join('\n')
+    );
+
+    const result = await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [file] });
+
+    expect(result.filesUpdated).toBe(1);
+    expect(result.files[0].annotations[0].returnType).toBe(
+      '{ busy: boolean; pct: number; error: string | null; start: () => Promise<void> }'
+    );
+
+    const modified = readFileSync(file, 'utf-8');
+    expect(modified).toContain(
+      'useModelDownload(): { busy: boolean; pct: number; error: string | null; start: () => Promise<void> } {'
+    );
+    expect(auditDiagnostics(file)).toEqual([]);
+  });
+
+  it('should skip an empty type block and an unbalanced one', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    writeFixture(
+      'empty.ts',
+      ['/**', ' * Empty type.', ' * @returns {}', ' */', 'export function empty() {', '  return null;', '}'].join('\n')
+    );
+    writeFixture(
+      'unbalanced.ts',
+      [
+        '/**',
+        ' * Unbalanced type.',
+        ' * @returns {{ a: string }',
+        ' */',
+        'export function unbalanced() {',
+        '  return { a: "x" };',
+        '}',
+      ].join('\n')
+    );
+
+    const result = await annotate({
+      tsconfig: join(tmpDir, 'tsconfig.json'),
+      include: [join(tmpDir, 'empty.ts'), join(tmpDir, 'unbalanced.ts')],
+    });
+
+    expect(result.filesUpdated).toBe(0);
+    expect(result.typesAnnotated).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// React JSX return annotations
+// ---------------------------------------------------------------------------
+
+describe('annotate() — JSX return annotations', () => {
+  it('should add a type-only JSX import from react when JSX is not in scope', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    const file = writeFixture(
+      'badge.ts',
+      [
+        '/**',
+        ' * Render a badge.',
+        ' * @returns {JSX.Element}',
+        ' */',
+        'export function renderBadge() {',
+        '  return null as unknown as JSX.Element;',
+        '}',
+      ].join('\n')
+    );
+
+    const result = await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [file] });
+
+    expect(result.filesUpdated).toBe(1);
+    const modified = readFileSync(file, 'utf-8');
+    expect(modified).toMatch(/import type \{ JSX \} from ['"]react['"];/);
+    expect(modified).toContain('renderBadge(): JSX.Element {');
+    expect(modified.match(/from ['"]react['"]/g)).toHaveLength(1);
+  });
+
+  it('should merge JSX into an existing type-only react import', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    const file = writeFixture(
+      'panel.ts',
+      [
+        "import type { FC } from 'react';",
+        '/**',
+        ' * Render a panel.',
+        ' * @returns {JSX.Element}',
+        ' */',
+        'export function renderPanel() {',
+        '  return null as unknown as JSX.Element;',
+        '}',
+        '',
+        'export const Panel: FC = renderPanel;',
+      ].join('\n')
+    );
+
+    await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [file] });
+
+    const modified = readFileSync(file, 'utf-8');
+    expect(modified).toContain("import type { FC, JSX } from 'react';");
+    expect(modified.match(/from ['"]react['"]/g)).toHaveLength(1);
+  });
+
+  it('should not add an import when JSX is already imported', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    const file = writeFixture(
+      'card.ts',
+      [
+        "import type { JSX } from 'react';",
+        '/**',
+        ' * Render a card.',
+        ' * @returns {JSX.Element}',
+        ' */',
+        'export function renderCard() {',
+        '  return null as unknown as JSX.Element;',
+        '}',
+      ].join('\n')
+    );
+
+    await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [file] });
+
+    const modified = readFileSync(file, 'utf-8');
+    expect(modified.match(/import type \{ JSX \} from ['"]react['"]/g)).toHaveLength(1);
+    expect(modified).toContain('renderCard(): JSX.Element {');
+  });
+
+  it('should not add an import when the global JSX namespace is available', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    writeFixture(
+      'jsx-global.d.ts',
+      [
+        'export declare const jsxReady: true;',
+        'declare global {',
+        '  namespace JSX {',
+        '    interface Element {',
+        '      readonly __jsx: never;',
+        '    }',
+        '  }',
+        '}',
+      ].join('\n')
+    );
+    const file = writeFixture(
+      'global.ts',
+      [
+        "import { jsxReady } from './jsx-global';",
+        '/**',
+        ' * Render with the global namespace.',
+        ' * @returns {JSX.Element}',
+        ' */',
+        'export function renderGlobal() {',
+        '  return jsxReady as unknown as JSX.Element;',
+        '}',
+      ].join('\n')
+    );
+
+    await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [file] });
+
+    const modified = readFileSync(file, 'utf-8');
+    expect(modified).toContain('renderGlobal(): JSX.Element {');
+    expect(modified).not.toMatch(/from ['"]react['"]/);
+  });
+
+  it('should insert the JSX import after a use client directive', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    const file = writeFixture(
+      'widget.ts',
+      [
+        "'use client';",
+        '',
+        '/**',
+        ' * Render a client widget.',
+        ' * @returns {JSX.Element}',
+        ' */',
+        'export function renderWidget() {',
+        '  return null as unknown as JSX.Element;',
+        '}',
+      ].join('\n')
+    );
+
+    await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [file] });
+
+    const modified = readFileSync(file, 'utf-8');
+    expect(modified.startsWith("'use client';")).toBe(true);
+    expect(modified).toMatch(/import type \{ JSX \} from ['"]react['"];/);
+    expect(modified).toContain('renderWidget(): JSX.Element {');
+  });
+
+  it('should not add a react import to files without JSX annotations', async () => {
+    writeFixture('tsconfig.json', TSCONFIG);
+    const file = writeFixture('greet.ts', GREET_SRC);
+
+    await annotate({ tsconfig: join(tmpDir, 'tsconfig.json'), include: [file] });
+
+    const modified = readFileSync(file, 'utf-8');
+    expect(modified).toContain('greet(): string {');
+    expect(modified).not.toMatch(/from ['"]react['"]/);
   });
 });
