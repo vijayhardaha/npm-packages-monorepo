@@ -68,6 +68,15 @@ indent_size = 2
 indent_size = 2
 
 # ---- Backend languages ----
-# Standard: 4 spaces for Python/PHP (PEP8 / PSR-12)
-[*.{py,php}]
+# Standard: 4 spaces for Rust/Python/PHP (rustfmt / PEP8 / PSR-12)
+[*.{rs,py,php}]
 indent_size = 4
+
+# Rust formatting uses rustfmt defaults with a 100-character line width
+[*.rs]
+max_line_length = 100
+
+# Cargo manifests and TOML configuration files use four spaces
+[*.toml]
+indent_size = 4
+max_line_length = 100
