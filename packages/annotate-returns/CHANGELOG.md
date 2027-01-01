@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **End-to-end CLI fixtures**: `packages/annotate-returns/fixtures/` holds `input/` cases and `expected/` output for plain, object-type, and JSX component annotations, with `bun run fixtures` diffing the built CLI against a temp copy and `bun run fixtures:update` regenerating the expected output.
 
+### Fixed
+
+- **Gitignore patterns are scoped to their own directory**: `.gitignore` rules now match against the path relative to the directory that declares them, so a `tmp/` rule no longer filters out files under an unrelated `/tmp` ancestor (which broke the fixture tests on Linux CI).
+
 ## [1.1.6] — 2027-01-01
 
 ### Fixed
