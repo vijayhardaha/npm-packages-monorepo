@@ -39,3 +39,10 @@ static/
 *.min.css
 *.min.js
 *.min.map
+
+# ----------------------------------------------------------------------
+# Test Fixtures
+# ----------------------------------------------------------------------
+# annotate-returns fixtures are hand-written inputs and machine-generated
+# expected output — formatting them would hide the real CLI diff.
+packages/annotate-returns/fixtures/

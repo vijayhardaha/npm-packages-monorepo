@@ -42,6 +42,7 @@
     "**/.turbo",
     "**/.vite",
     "**/.cache",
+    "**/fixtures",
     "**/out"
   ]
 }

@@ -11,4 +11,4 @@
 
 import { createConfig } from '@vijayhardaha/dev-config/eslint/ts';
 
-export default createConfig();
+export default [...createConfig(), { ignores: ['packages/annotate-returns/fixtures/'] }];
