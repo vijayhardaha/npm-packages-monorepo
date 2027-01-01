@@ -10,6 +10,8 @@
     "lint:fix": "eslint --fix .",
     "format": "prettier --write --log-level error .",
     "format:check": "prettier --check .",
+    "fixtures": "node scripts/run-fixtures.mjs",
+    "fixtures:update": "node scripts/run-fixtures.mjs --update",
     "release": "release-it",
     "release:dry": "release-it --dry-run",
     "test": "vitest run",
