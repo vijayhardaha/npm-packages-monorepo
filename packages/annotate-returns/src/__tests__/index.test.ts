@@ -497,6 +497,34 @@ describe('annotate() — gitignore patterns', () => {
     expect(result.filesProcessed).toBe(1);
     expect(result.filesUpdated).toBe(1);
   });
+
+  it('should not apply gitignore patterns to files outside the gitignore directory', async () => {
+    const originalCwd = process.cwd();
+    const projectDir = join(tmpDir, 'project');
+    const outsideDir = join(tmpDir, 'tmp', 'outside');
+    mkdirSync(projectDir, { recursive: true });
+    mkdirSync(outsideDir, { recursive: true });
+    writeFileSync(join(projectDir, '.gitignore'), 'tmp/\n', 'utf-8');
+    writeFileSync(join(projectDir, 'tsconfig.json'), TSCONFIG, 'utf-8');
+    writeFileSync(join(outsideDir, 'greet.ts'), GREET_SRC, 'utf-8');
+
+    try {
+      process.chdir(projectDir);
+
+      // A glob include searches from CWD, so the owning `.gitignore` is
+      // projectDir's. The fixture lives outside it under a `/tmp/` segment
+      // that must not match the project's own `tmp/` rule.
+      const result = await annotate({
+        tsconfig: join(projectDir, 'tsconfig.json'),
+        include: [join(outsideDir, '*.ts')],
+      });
+
+      expect(result.filesProcessed).toBe(1);
+      expect(result.filesUpdated).toBe(1);
+    } finally {
+      process.chdir(originalCwd);
+    }
+  });
 });
 
 describe('annotate() — complex types', () => {

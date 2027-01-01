@@ -6,7 +6,7 @@
  */
 
 import { copyFileSync, existsSync, statSync, readFileSync, readdirSync } from 'node:fs';
-import { resolve, join, dirname } from 'node:path';
+import { resolve, join, dirname, relative, sep } from 'node:path';
 
 import { Project, SyntaxKind, Node, type SourceFile, type FunctionDeclaration, type Diagnostic } from 'ts-morph';
 
@@ -76,6 +76,18 @@ const IGNORE_DIRS = new Set([
 ]);
 
 /**
+ * A `.gitignore` file's patterns together with the directory that owns it.
+ *
+ * @type {GitignoreConfig}
+ * @property {string}   baseDir  - Absolute directory containing the `.gitignore`.
+ * @property {string[]} patterns - Patterns parsed from the `.gitignore`.
+ */
+interface GitignoreConfig {
+  baseDir: string;
+  patterns: string[];
+}
+
+/**
  * Parse a `.gitignore` file into path-substring patterns for exclusion.
  *
  * Only handles basic directory/file patterns — comments, empty lines, and
@@ -113,15 +125,35 @@ function parseGitignore(dir: string): string[] {
 }
 
 /**
+ * Resolve a file path to a slash-prefixed path relative to the directory that
+ * owns the `.gitignore`, or null when the file lives outside that directory.
+ *
+ * Files outside the owning directory are never governed by its `.gitignore`,
+ * which keeps patterns like `tmp/` from matching a `/tmp` ancestor elsewhere
+ * on the filesystem.
+ *
+ * @param {string} filePath - Absolute file path to resolve.
+ * @param {string} baseDir  - Absolute directory containing the `.gitignore`.
+ *
+ * @returns {string | null} Project-relative path prefixed with `/`, or null.
+ */
+function toProjectRelativePath(filePath: string, baseDir: string): string | null {
+  const projectPath = relative(baseDir, filePath).split(sep).join('/');
+  if (projectPath.startsWith('..')) return null;
+
+  return `/${projectPath}`;
+}
+
+/**
  * Check if a file path should be ignored based on built-in rules and
  * parsed `.gitignore` patterns.
  *
- * @param {string}   filePath         - Absolute file path to check.
- * @param {string[]} gitignorePatterns - Patterns parsed from `.gitignore`.
+ * @param {string}          filePath  - Absolute file path to check.
+ * @param {GitignoreConfig} gitignore - Patterns parsed from `.gitignore` and their owning directory.
  *
  * @returns {boolean} True if the file should be excluded from processing.
  */
-function isIgnored(filePath: string, gitignorePatterns: string[]): boolean {
+function isIgnored(filePath: string, gitignore: GitignoreConfig): boolean {
   // Built-in ignore directories. Unreachable via the public API: the negation
   // globs appended in resolveIncludeGlobs filter these files before loading.
   for (const dir of IGNORE_DIRS) {
@@ -129,13 +161,18 @@ function isIgnored(filePath: string, gitignorePatterns: string[]): boolean {
     if (filePath.includes(`/${dir}/`) || filePath.endsWith(`/${dir}`)) return true;
   }
 
+  if (gitignore.patterns.length === 0) return false;
+
+  const projectPath = toProjectRelativePath(filePath, gitignore.baseDir);
+  if (projectPath === null) return false;
+
   // .gitignore patterns
-  for (const pattern of gitignorePatterns) {
-    if (filePath.includes(`/${pattern}/`)) return true;
-    if (filePath.endsWith(`/${pattern}`)) return true;
-    if (filePath.endsWith(`/${pattern}.ts`) || filePath.endsWith(`/${pattern}.tsx`)) return true;
+  for (const pattern of gitignore.patterns) {
+    if (projectPath.includes(`/${pattern}/`)) return true;
+    if (projectPath.endsWith(`/${pattern}`)) return true;
+    if (projectPath.endsWith(`/${pattern}.ts`) || projectPath.endsWith(`/${pattern}.tsx`)) return true;
     // Handle file-level globs like *.tsbuildinfo, *.log
-    if (pattern.startsWith('*.') && filePath.endsWith(pattern.slice(1))) return true;
+    if (pattern.startsWith('*.') && projectPath.endsWith(pattern.slice(1))) return true;
   }
 
   return false;
@@ -264,22 +301,22 @@ function resolveGitignoreSearchDirs(include: string[]): string[] {
  *
  * @param {string} startDir - Directory to start searching from.
  *
- * @returns {string[]} Parsed gitignore patterns, or empty array if none found.
+ * @returns {GitignoreConfig | null} Parsed patterns and their owning directory, or null if none found.
  */
-function walkUpForGitignore(startDir: string): string[] {
+function walkUpForGitignore(startDir: string): GitignoreConfig | null {
   let scanDir = startDir;
 
   while (true) {
-    const parsed = parseGitignore(scanDir);
-    if (parsed.length > 0) {
-      return parsed;
+    const patterns = parseGitignore(scanDir);
+    if (patterns.length > 0) {
+      return { baseDir: scanDir, patterns };
     }
     const parent = dirname(scanDir);
     if (parent === scanDir) break;
     scanDir = parent;
   }
 
-  return [];
+  return null;
 }
 
 /**
@@ -287,34 +324,32 @@ function walkUpForGitignore(startDir: string): string[] {
  *
  * @param {string[]} include - Raw include patterns from options.
  *
- * @returns {string[]} Parsed gitignore patterns, or an empty array if none found.
+ * @returns {GitignoreConfig} Parsed patterns and their owning directory, empty when none found.
  */
-function findGitignorePatterns(include: string[]): string[] {
+function findGitignoreConfig(include: string[]): GitignoreConfig {
   const searchDirs = resolveGitignoreSearchDirs(include);
 
   for (const startDir of searchDirs) {
-    const patterns = walkUpForGitignore(startDir);
-    if (patterns.length > 0) {
-      return patterns;
-    }
+    const config = walkUpForGitignore(startDir);
+    if (config) return config;
   }
 
-  return [];
+  return { baseDir: process.cwd(), patterns: [] };
 }
 
 /**
  * Filter source files by gitignore patterns and explicit exclude patterns.
  *
- * @param {SourceFile[]} sourceFiles      - Files to filter.
- * @param {string[]}     gitignorePatterns - Patterns parsed from .gitignore.
- * @param {string[]}     exclude           - Exclude glob patterns.
+ * @param {SourceFile[]}    sourceFiles - Files to filter.
+ * @param {GitignoreConfig} gitignore   - Patterns parsed from .gitignore and their owning directory.
+ * @param {string[]}        exclude     - Exclude glob patterns.
  *
  * @returns {SourceFile[]} Filtered list of source files.
  */
-function filterSourceFiles(sourceFiles: SourceFile[], gitignorePatterns: string[], exclude: string[]): SourceFile[] {
+function filterSourceFiles(sourceFiles: SourceFile[], gitignore: GitignoreConfig, exclude: string[]): SourceFile[] {
   return sourceFiles.filter((sf) => {
     const fp = sf.getFilePath().toString();
-    if (isIgnored(fp, gitignorePatterns)) return false;
+    if (isIgnored(fp, gitignore)) return false;
     for (const pattern of exclude) {
       if (matchesExclude(fp, pattern)) return false;
     }
@@ -340,9 +375,9 @@ function loadSourceFiles(project: Project, include: string[], exclude: string[])
   const allSourceFiles = project.getSourceFiles();
   validateNoJsFiles(allSourceFiles);
 
-  const gitignorePatterns = findGitignorePatterns(include);
+  const gitignore = findGitignoreConfig(include);
 
-  return filterSourceFiles(allSourceFiles, gitignorePatterns, exclude);
+  return filterSourceFiles(allSourceFiles, gitignore, exclude);
 }
 
 /**
