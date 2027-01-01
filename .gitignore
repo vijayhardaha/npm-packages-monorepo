@@ -64,9 +64,6 @@ go.work.sum
 *.tsbuildinfo
 next-env.d.ts
 
-# PostCSS
-.postcssrc
-
 # Bundler output
 build/
 dist/
@@ -98,6 +95,7 @@ dist/
 # Vite / Vitest
 .vite/
 .vitest/
+.vinext/
 
 # Webpack
 .webpack/
@@ -194,6 +192,9 @@ ehthumbs.db
 # Vercel
 .vercel/
 
+# Cloudflare Workers (OpenNext build output)
+.open-next/
+
 # ----------------------------------------------------------------------
 # Log Files
 # ----------------------------------------------------------------------
@@ -212,6 +213,10 @@ yarn-error.log*
 # Bun
 bun-debug.log*
 bun-error.log*
+
+# MCP Server
+mcp-server.log
+mcp-server-error.log
 
 # Next.js
 # (Nuxt build output is listed under Build & Compilation Output)
@@ -260,22 +265,16 @@ coverage.txt
 # Ai Coding Tools
 # ----------------------------------------------------------------------
 # Local state, conversation history, and caches from AI agents.
-.antigravitycli
+.agentastic
 .claude
-.cline
 .codex
-.commandcode
 .copilot
-.cursor
 .fallow
 .freebuff
-.gemini
-.kilo
-.kilocode
-.mimocode
-.openclaude
+.freepi
 .opencode
 .vibe
+.workbuddy-ai
 
 # ----------------------------------------------------------------------
 # Seo & Generated Data
