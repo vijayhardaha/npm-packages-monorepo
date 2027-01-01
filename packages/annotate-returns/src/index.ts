@@ -8,9 +8,15 @@
 import { copyFileSync, existsSync, statSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 
-import { Project, SyntaxKind, type SourceFile, type FunctionDeclaration } from 'ts-morph';
+import { Project, SyntaxKind, Node, type SourceFile, type FunctionDeclaration, type Diagnostic } from 'ts-morph';
 
 import type { AnnotateOptions, AnnotateResult, Annotation, FileResult, AnnotateProgress } from './types.ts';
+
+/** Module specifier that provides the React `JSX` namespace type. */
+const REACT_MODULE_SPECIFIER = 'react';
+
+/** TypeScript diagnostic code reported when a type namespace cannot be resolved. */
+const MISSING_NAMESPACE_DIAGNOSTIC = 2503;
 
 /**
  * Create a `.bak` copy of a file before modification.
@@ -359,6 +365,60 @@ function emptyResult(startTime: number): AnnotateResult {
 }
 
 /**
+ * Reflow a JSDoc type block written across lines into a single line.
+ *
+ * Strips the leading `*` of each JSDoc continuation line so multi-line object
+ * types extract as plain TypeScript.
+ *
+ * @param {string} typeBlock - Raw text between the tag's outer braces.
+ *
+ * @returns {string} The type text on one line.
+ */
+function normalizeJsDocType(typeBlock: string): string {
+  return typeBlock
+    .split('\n')
+    .map((line) => line.replace(/^\s*\*\s?/, '').trim())
+    .filter((line) => line.length > 0)
+    .join(' ');
+}
+
+/**
+ * Extract the type declared inside a JSDoc tag's braces.
+ *
+ * Balances nested braces so inline object type literals keep their closing
+ * brace instead of being cut at the first `}`.
+ *
+ * @param {string} tagText - Full text of the JSDoc tag (e.g. `@returns {{ a: string }}`).
+ *
+ * @returns {string | null} The trimmed type text, or null when no balanced type block exists.
+ */
+function extractJsDocType(tagText: string): string | null {
+  const start = tagText.indexOf('{');
+  if (start === -1) return null;
+
+  let depth = 0;
+
+  for (let index = start; index < tagText.length; index++) {
+    const char = tagText[index];
+
+    if (char === '{') {
+      depth++;
+      continue;
+    }
+
+    if (char !== '}') continue;
+
+    depth--;
+    if (depth > 0) continue;
+
+    const type = normalizeJsDocType(tagText.slice(start + 1, index));
+    return type.length > 0 ? type : null;
+  }
+
+  return null;
+}
+
+/**
  * Annotates a single function if it has a valid `@returns` JSDoc tag.
  *
  * @param {FunctionDeclaration} fn - The function to check.
@@ -375,17 +435,13 @@ function annotateFunction(fn: FunctionDeclaration): Annotation | null {
 
     if (!returnsTag) continue;
 
-    const match = returnsTag.getText().match(/\{([^}]+)\}/);
-    if (!match) continue;
-
-    const returnType = match[1];
-    /* v8 ignore next */
+    const returnType = extractJsDocType(returnsTag.getText());
     if (!returnType) continue;
 
-    fn.setReturnType(returnType.trim());
+    fn.setReturnType(returnType);
 
     /* v8 ignore next */
-    return { name: fn.getName() ?? '<anonymous>', returnType: returnType.trim() };
+    return { name: fn.getName() ?? '<anonymous>', returnType };
   }
 
   return null;
@@ -407,6 +463,106 @@ function processFunctions(functions: FunctionDeclaration[]): Annotation[] {
     }
   }
   return fileAnnotations;
+}
+
+/**
+ * Check whether a returned type text references the `JSX` type namespace.
+ *
+ * @param {string} typeText - Emitted return type text.
+ *
+ * @returns {boolean} True when the type uses `JSX.<Member>`.
+ */
+function referencesJsxNamespace(typeText: string): boolean {
+  return /\bJSX\s*\./.test(typeText);
+}
+
+/**
+ * Read a diagnostic's message as plain text.
+ *
+ * @param {Diagnostic} diagnostic - Diagnostic to read.
+ *
+ * @returns {string} The message text, flattened when it carries child messages.
+ */
+function diagnosticMessage(diagnostic: Diagnostic): string {
+  const message = diagnostic.getMessageText();
+  /* v8 ignore next */
+  return typeof message === 'string' ? message : message.getMessageText();
+}
+
+/**
+ * Check whether a file still reports a missing `JSX` type namespace.
+ *
+ * @param {SourceFile} sourceFile - File that received a `JSX.*` annotation.
+ *
+ * @returns {boolean} True when TypeScript cannot resolve the `JSX` namespace.
+ */
+function hasMissingJsxNamespace(sourceFile: SourceFile): boolean {
+  return sourceFile
+    .getPreEmitDiagnostics()
+    .some(
+      (diagnostic) =>
+        diagnostic.getCode() === MISSING_NAMESPACE_DIAGNOSTIC && diagnosticMessage(diagnostic).includes(`'JSX'`)
+    );
+}
+
+/**
+ * Find the statement index where a new import keeps a file's directive
+ * prologue (such as `'use client'`) first.
+ *
+ * @param {SourceFile} sourceFile - File receiving the import.
+ *
+ * @returns {number} Index to insert the import declaration at.
+ */
+function importInsertIndex(sourceFile: SourceFile): number {
+  const statements = sourceFile.getStatements();
+  let index = 0;
+
+  while (index < statements.length && Node.isExpressionStatement(statements[index]!)) {
+    index++;
+  }
+
+  return index;
+}
+
+/**
+ * Add a type-only `JSX` import from React, merging into an existing type-only
+ * React import when the file already declares one.
+ *
+ * @param {SourceFile} sourceFile - File that needs the `JSX` namespace.
+ */
+function addJsxTypeImport(sourceFile: SourceFile): void {
+  const typeImport = sourceFile
+    .getImportDeclarations()
+    .find(
+      (declaration) => declaration.isTypeOnly() && declaration.getModuleSpecifierValue() === REACT_MODULE_SPECIFIER
+    );
+
+  if (typeImport) {
+    typeImport.addNamedImport('JSX');
+    return;
+  }
+
+  sourceFile.insertImportDeclaration(importInsertIndex(sourceFile), {
+    moduleSpecifier: REACT_MODULE_SPECIFIER,
+    namedImports: ['JSX'],
+    isTypeOnly: true,
+  });
+}
+
+/**
+ * Ensure a file that gained a `JSX.*` return annotation can resolve `JSX`.
+ *
+ * Does nothing when no annotation references `JSX` or when the namespace is
+ * already available through a global declaration or an existing import.
+ *
+ * @param {SourceFile}   sourceFile  - File that was annotated.
+ * @param {Annotation[]} annotations - Annotations applied to the file.
+ */
+function ensureJsxTypeImport(sourceFile: SourceFile, annotations: Annotation[]): void {
+  if (!annotations.some((annotation) => referencesJsxNamespace(annotation.returnType))) return;
+  if (!hasMissingJsxNamespace(sourceFile)) return;
+
+  addJsxTypeImport(sourceFile);
 }
 
 /**
@@ -451,6 +607,8 @@ async function processSourceFile(sourceFile: SourceFile, dryRun: boolean, backup
     const fileAnnotations = processFunctions(functions);
 
     if (fileAnnotations.length > 0) {
+      ensureJsxTypeImport(sourceFile, fileAnnotations);
+
       await saveModifications(sourceFile, filePath, dryRun, backup);
 
       result.updated = true;
